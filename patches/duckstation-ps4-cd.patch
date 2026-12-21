@@ -47,7 +47,7 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +static constexpr u32 PS4_CAM_STATUS_MASK = 0x3F;
 +static constexpr u32 PS4_CAM_AUTOSNS_VALID = 0x80;
 +static constexpr u32 PS4_CAM_DIR_IN = 0x40;
-+static constexpr u32 PS4_CAM_DIR_NONE = 0xC0;
++static constexpr u32 PS4_CAM_DIR_NONE = 0x00;
 +static constexpr u32 PS4_CAM_DEV_QFRZDIS = 0x400;
 +static constexpr u8 PS4_MSG_SIMPLE_Q_TAG = 0x20;
 +static constexpr u32 PS4_CAM_GDEVLIST_ERROR = 3;
