@@ -625,3 +625,16 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +}
 +
 +#endif
+diff --git a/src/util/cd_image.cpp b/src/util/cd_image.cpp
+--- a/src/util/cd_image.cpp
++++ b/src/util/cd_image.cpp
+@@ -117,7 +117,7 @@
+-  if (allow_patches)
++  if (allow_patches && !IsDeviceName(filename))
+   {
+ #ifdef __ANDROID__
+     const std::string ppf_filename(
+       Path::BuildRelativePath(filename, Path::ReplaceExtension(filename_display_name, "ppf")));
+ #else
+     const std::string ppf_filename(
+       Path::BuildRelativePath(filename, Path::ReplaceExtension(Path::GetFileName(filename), "ppf")));
