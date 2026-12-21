@@ -21,8 +21,9 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 -
 -#endif
 +#elif defined(__PS4__)
-+#elif defined(__PS4__)
 +
++#include <cstdio>
++#include <cstring>
 +#include <fcntl.h>
 +#include <sys/ioctl.h>
 +#include <sys/stat.h>
