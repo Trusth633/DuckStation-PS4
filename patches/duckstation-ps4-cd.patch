@@ -305,13 +305,17 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +  {
 +    if (out_buffer.empty())
 +      return 0;
-+    if (ccb.csio.resid == 0)
-+      return static_cast<u32>(out_buffer.size());
++    if (ccb.csio.resid > out_buffer.size())
++    {
++      Log_ErrorFmt("SCSI opcode {:02X} returned invalid residual {} for {} bytes",
++                   cdb[0], ccb.csio.resid, out_buffer.size());
++      return std::nullopt;
++    }
 +
-+    const u32 received = ccb.csio.resid < out_buffer.size() ?
-+                           static_cast<u32>(out_buffer.size()) - ccb.csio.resid : 0;
-+    Log_ErrorFmt("SCSI opcode {:02X} transferred only {} of {} bytes", cdb[0], received, out_buffer.size());
-+    return std::nullopt;
++    // MMC commands such as READ TOC may legitimately return less data than
++    // the allocation length. Return the actual transfer size; callers which
++    // require a complete sector validate the exact size themselves.
++    return static_cast<u32>(out_buffer.size()) - ccb.csio.resid;
 +  }
 +
 +  if ((status & PS4_CAM_STATUS_MASK) == PS4_CAM_SCSI_STATUS_ERROR && (status & PS4_CAM_AUTOSNS_VALID))
@@ -337,13 +341,16 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +  cdb[0] = 0x43;
 +  cdb[7] = static_cast<u8>(toc.size() >> 8);
 +  cdb[8] = static_cast<u8>(toc.size());
-+  if (!DoSCSICommand(cdb, toc).has_value())
++  const std::optional<u32> transferred = DoSCSICommand(cdb, toc);
++  if (!transferred.has_value() || transferred.value() < 4)
 +  {
-+    Error::SetString(error, "SCSI READ TOC failed for the optical drive");
++    Error::SetString(error, "SCSI READ TOC failed or returned fewer than 4 bytes");
 +    return false;
 +  }
 +
-+  const u32 total_size = std::min<u32>(static_cast<u32>(toc.size()), ReadBE16(toc.data()) + 2);
++  // The TOC header's length excludes its own two-byte length field. Never
++  // parse beyond the bytes actually transferred by the drive.
++  const u32 total_size = std::min<u32>(transferred.value(), ReadBE16(toc.data()) + 2);
 +  if (total_size < 12 || toc[3] < toc[2])
 +  {
 +    Error::SetString(error, "The optical drive returned an invalid or empty CD table of contents");
