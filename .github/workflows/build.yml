@@ -42,6 +42,9 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then export DS_VERSION="${GITHUB_REF_NAME#v}"; fi
           if [ -n "${{ inputs.version }}" ]; then export DS_VERSION="${{ inputs.version }}"; fi
           ./setup-everything.sh
+          PKG="$(find out -maxdepth 1 -type f -name '*.pkg' -print -quit)"
+          test -n "$PKG"
+          mv "$PKG" "out/DuckStation-v00.05-build-${GITHUB_RUN_NUMBER}-CAM-ABI.pkg"
 
       - name: Keep the build logs
         if: always()
@@ -54,7 +57,7 @@ jobs:
       - name: Keep the package
         uses: actions/upload-artifact@v4
         with:
-          name: DuckStation-PS4-pkg
+          name: DuckStation-PS4-build-${{ github.run_number }}-CAM-ABI
           path: out/*.pkg
           if-no-files-found: error
 
