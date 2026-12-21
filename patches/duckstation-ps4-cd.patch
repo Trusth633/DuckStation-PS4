@@ -108,17 +108,21 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +  u8* req_map;
 +  u8* data_ptr;
 +  u32 dxfer_len;
-+  u8 sense_data[18];
++  // FreeBSD 9.3 / Orbis CAM uses a 252-byte sense buffer (SSD_FULL_SIZE).
++  // An 18-byte buffer shifts every field after it and corrupts CAMIOCOMMAND.
++  u8 sense_data[252];
 +  u8 sense_len;
 +  u8 cdb_len;
 +  u16 sglist_cnt;
 +  u8 scsi_status;
 +  u8 sense_resid;
++  u16 reserved;
 +  u32 resid;
 +  u8 cdb[16];
 +  u8* msg_ptr;
 +  u16 msg_len;
 +  u8 tag_action;
++  u8 tag_reserved;
 +  u32 tag_id;
 +  u32 init_id;
 +};
@@ -133,9 +137,16 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +
 +static_assert(sizeof(void*) == 8);
 +static_assert(sizeof(PS4CamHeader) == 160);
-+static_assert(offsetof(PS4CamScsiIO, data_ptr) == 176);
-+static_assert(offsetof(PS4CamScsiIO, resid) == 212);
-+static_assert(offsetof(PS4CamScsiIO, cdb) == 216);
++static_assert(offsetof(PS4CamScsiIO, data_ptr) == 0x0B0);
++static_assert(offsetof(PS4CamScsiIO, dxfer_len) == 0x0B8);
++static_assert(offsetof(PS4CamScsiIO, sense_data) == 0x0BC);
++static_assert(offsetof(PS4CamScsiIO, sense_len) == 0x1B8);
++static_assert(offsetof(PS4CamScsiIO, cdb_len) == 0x1B9);
++static_assert(offsetof(PS4CamScsiIO, scsi_status) == 0x1BC);
++static_assert(offsetof(PS4CamScsiIO, resid) == 0x1C0);
++static_assert(offsetof(PS4CamScsiIO, cdb) == 0x1C8);
++static_assert(offsetof(PS4CamScsiIO, tag_action) == 0x1E2);
++static_assert(sizeof(PS4CamScsiIO) == 0x1F0);
 +static_assert(sizeof(PS4CamCCB) == 0x4A8);
 +
 +static u32 ReadBE32(const u8* p)
