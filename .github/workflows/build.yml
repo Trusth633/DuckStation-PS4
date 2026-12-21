@@ -33,7 +33,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/dk64-build
-          key: ps4-toolchain-${{ hashFiles('toolchain/**', 'port/**', 'patches/mesa-ps4.patch', 'patches/duckstation-ps4.patch', 'patches/duckstation-ps4-cd.patch', 'scripts/prepare-source.sh', 'scripts/build-mesa.sh', 'scripts/build-deps.sh', 'cmake/ps4-deps.cmake') }}
+          key: ps4-toolchain-${{ hashFiles('toolchain/**', 'port/**', 'patches/mesa-ps4.patch', 'scripts/build-mesa.sh', 'scripts/build-deps.sh', 'cmake/ps4-deps.cmake') }}
 
       - name: Build DuckStation for PS4
         env:
