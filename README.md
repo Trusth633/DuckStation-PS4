@@ -1,21 +1,45 @@
 # DuckStation for PS4
 
-**PS4 port by Neoma** ([NeomaMonroy](https://github.com/NeomaMonroy))
+<p align="center">
+  <strong>A PlayStation 1 emulator for jailbroken PlayStation 4 consoles.</strong><br>
+  Play your PS1 library on PS4 — including original discs from a compatible USB CD/DVD drive.
+</p>
 
-A port of the [DuckStation](https://github.com/stenzek/duckstation) PlayStation 1 emulator to jailbroken PS4 consoles
-running **GoldHEN**. It is built from [RSDuck's Switch fork](https://github.com/RSDuck/duckstation) (GPL-3.0) and
-runs DuckStation's Big Picture interface full screen at 1920x1080.
+<p align="center">
+  <a href="https://github.com/stenzek/duckstation">DuckStation</a> ·
+  <a href="https://github.com/NeomaMonroy/DuckStation-PS4">Original PS4 port</a> ·
+  <a href="https://github.com/Trusth633/DuckStation-PS4/actions">Builds</a>
+</p>
 
-**Status:** runs on PS4 hardware. Games play at full speed with the Vulkan hardware renderer.
+**This is an unofficial PS4 port/fork of [DuckStation](https://github.com/stenzek/duckstation)**, based on the PS4 work by [NeomaMonroy](https://github.com/NeomaMonroy) and adapted from [RSDuck's Switch fork](https://github.com/RSDuck/duckstation). It runs DuckStation's Big Picture interface full-screen at 1920×1080 on jailbroken PS4 consoles running **GoldHEN**.
 
-**You bring your own BIOS and games.** No BIOS, games or other Sony files are included in this repository or in the
-packages.
+## The highlight: play original PS1 CDs
+
+This version supports **direct playback from physical PlayStation 1 discs** using a compatible USB CD/DVD drive connected to the PS4.
+
+1. Connect the compatible USB optical drive to the PS4.
+2. Insert an original PlayStation 1 game disc.
+3. Open DuckStation and select the physical disc/optical drive.
+4. Play directly from the disc.
+
+**No ISO, BIN, CHD or other disc image needs to be created or copied to the console.** The game is read from the physical CD while you play.
+
+> USB optical-drive compatibility can vary by hardware. The drive must be detected by the PS4 and exposed as a CD device. This project has been tested with a working USB optical drive; it does not claim that every USB drive model is compatible.
+
+## What is DuckStation for PS4?
+
+DuckStation is a PlayStation 1 emulator. This port brings its emulation features and interface to jailbroken PS4 hardware, allowing you to play PS1 games from physical discs or supported game-image formats stored on the console or USB storage.
+
+**Status:** physical PS1 CD playback has been tested successfully on the maintainer's PS4 setup. Emulator performance and compatibility may vary by game and console configuration.
+
+**You must provide your own PS1 BIOS and games.** No BIOS, games, copyrighted disc images or Sony system files are included in this repository or its packages.
 
 ## Features
 
 - Vulkan hardware renderer on the PS4 GPU (Mesa's RADV driver), with resolution scaling up to 16x
 - PGXP (fixes the PS1's wobbly polygons and warped textures), true color, texture filtering (xBR, bilinear and more)
 - Fast CPU recompiler (JIT), with the interpreter as a fallback
+- **Original PS1 CDs**, read directly from a compatible USB CD/DVD drive — no ripping or image conversion required
 - CUE/BIN, CHD, PBP and ISO games, from the PS4's internal storage or a USB drive
 - Two DualShock 4 controllers with rumble, analog sticks and the touch pad
 - Memory cards per game, save states, and resume where you left off
@@ -25,10 +49,14 @@ packages.
 - Menu in English, Spanish (Latin America or Spain) and Brazilian Portuguese (Settings > Interface > UI Language)
 - A carousel view of your games, besides the grid and the list (the TV button at the top of the game list)
 
-## Download
+## Download and install
 
-Open the **Releases** page on the right of this page and download **`DuckStation-vXX.YY.pkg`**. Copy it to a USB drive
-(exFAT) and install it with GoldHEN's **Package Installer**.
+Download the PS4 `.pkg` package from the project's published release or build artifact when one is provided. Copy the
+package to a USB drive and install it with GoldHEN's **Package Installer**. You need a jailbroken PS4 running a
+compatible GoldHEN version.
+
+The emulator does not include a PS1 BIOS or games. Add your own BIOS to `/data/DuckStation/bios/` before launching
+games. For physical-disc play, connect a compatible USB CD/DVD drive and insert your original PS1 disc.
 
 ## Setting up the console
 
