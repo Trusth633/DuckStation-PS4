@@ -6,6 +6,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/Trusth633/DuckStation-PS4/releases/latest"><strong>⬇ Download latest release</strong></a> ·
   <a href="https://github.com/stenzek/duckstation">DuckStation</a> ·
   <a href="https://github.com/NeomaMonroy/DuckStation-PS4">Original PS4 port</a> ·
   <a href="https://github.com/Trusth633/DuckStation-PS4/actions">Builds</a>
@@ -51,12 +52,21 @@ DuckStation is a PlayStation 1 emulator. This port brings its emulation features
 
 ## Download and install
 
-Download the PS4 `.pkg` package from the project's published release or build artifact when one is provided. Copy the
-package to a USB drive and install it with GoldHEN's **Package Installer**. You need a jailbroken PS4 running a
-compatible GoldHEN version.
+<blockquote>
+  **Get DuckStation for PS4:** [Open the Releases page](https://github.com/Trusth633/DuckStation-PS4/releases/latest) and download the latest `.pkg` file when a release is published.
+</blockquote>
 
-The emulator does not include a PS1 BIOS or games. Add your own BIOS to `/data/DuckStation/bios/` before launching
-games. For physical-disc play, connect a compatible USB CD/DVD drive and insert your original PS1 disc.
+1. Download the `.pkg` file from **Releases**.
+2. Copy it to a USB drive.
+3. On your jailbroken PS4, install it using GoldHEN's **Package Installer**.
+4. Launch DuckStation.
+
+You need a jailbroken PS4 running a compatible version of GoldHEN.
+
+**Important:** this repository does not include a PS1 BIOS or games. Add your own BIOS to `/data/DuckStation/bios/`
+before launching games. To play an original disc, connect a compatible USB CD/DVD drive and insert your PS1 CD.
+
+If the Releases page does not show a downloadable package yet, a public release has not been published.
 
 ## Setting up the console
 
