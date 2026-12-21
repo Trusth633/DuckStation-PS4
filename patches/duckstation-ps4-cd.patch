@@ -292,7 +292,7 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +  ccb.csio.dxfer_len = static_cast<u32>(out_buffer.size());
 +  ccb.csio.sense_len = sizeof(ccb.csio.sense_data);
 +  ccb.csio.cdb_len = static_cast<u8>(cdb.size());
-+  ccb.csio.tag_action = PS4_MSG_SIMPLE_Q_TAG;
++  // Use an untagged command for maximum compatibility with USB optical drives.
 +  std::memcpy(ccb.csio.cdb, cdb.data(), cdb.size());
 +
 +  if (ioctl(m_pass_fd, PS4_CAM_IO_COMMAND, &ccb) != 0)
@@ -325,9 +325,10 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +    return transferred;
 +  }
 +
-+  m_last_scsi_error = fmt::format("CAM={:X} SCSI={:02X} RES={} SR={} AS={}",
++  m_last_scsi_error = fmt::format("CAM={:X} SCSI={:02X} RES={} SR={} AS={} SL={} HF={:X}",
 +                                  status, ccb.csio.scsi_status, ccb.csio.resid, ccb.csio.sense_resid,
-+                                  (status & PS4_CAM_AUTOSNS_VALID) != 0);
++                                  (status & PS4_CAM_AUTOSNS_VALID) != 0, ccb.csio.sense_len,
++                                  ccb.csio.ccb_h.flags);
 +  if (status & PS4_CAM_AUTOSNS_VALID)
 +  {
 +    const u32 sense_size = sizeof(ccb.csio.sense_data) -
