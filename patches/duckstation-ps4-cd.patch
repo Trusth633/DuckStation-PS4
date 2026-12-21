@@ -1,7 +1,7 @@
 diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 --- a/src/util/cd_image_device.cpp
 +++ b/src/util/cd_image_device.cpp
-@@ -1146,18 +1146,621 @@
+@@ -1146,18 +1146,645 @@
 -#else
 -
 -std::unique_ptr<CDImage> CDImage::OpenDeviceImage(const char* filename, Error* error)
