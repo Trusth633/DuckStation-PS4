@@ -1,0 +1,550 @@
+diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
+index 00000000..00000000 100644
+--- a/src/util/cd_image_device.cpp
++++ b/src/util/cd_image_device.cpp
+@@
+ bool CDImage::IsDeviceName(const char* filename)
+ {
+   return false;
+ }
+ 
++#elif defined(__PS4__)
++
++// Orbis is based on FreeBSD. USB optical drives are exposed as /dev/cdN and
++// their SCSI pass-through device is obtained with CAMGETPASSTHRU. OpenOrbis
++// does not ship the CAM userland headers, so the small ABI declarations below
++// describe the FreeBSD 9 CAM CCB layout used by Orbis (CAM version 0x16).
++namespace {
++
++static constexpr unsigned long PS4_CAM_IO_COMMAND = 0xC4A81602;
++static constexpr unsigned long PS4_CAM_GET_PASS_THRU = 0xC4A81603;
++static constexpr u32 PS4_CAM_CCB_SIZE = 1192;
++static constexpr u32 PS4_CAM_XPT_GDEVLIST = 0x03;
++static constexpr u32 PS4_CAM_XPT_SCSI_IO = 0x801;
++static constexpr u32 PS4_CAM_REQ_CMP = 0x01;
++static constexpr u32 PS4_CAM_SCSI_STATUS_ERROR = 0x0C;
++static constexpr u32 PS4_CAM_STATUS_MASK = 0x3F;
++static constexpr u32 PS4_CAM_AUTOSNS_VALID = 0x80;
++static constexpr u32 PS4_CAM_DIR_IN = 0x40;
++static constexpr u32 PS4_CAM_DIR_NONE = 0xC0;
++static constexpr u32 PS4_CAM_DEV_QFRZDIS = 0x400;
++static constexpr u8 PS4_MSG_SIMPLE_Q_TAG = 0x20;
++static constexpr u32 PS4_CAM_GDEVLIST_ERROR = 3;
++
++struct PS4CamPInfo
++{
++  u32 priority;
++  u32 generation;
++  s32 index;
++};
++
++struct PS4CamLinks
++{
++  void* next;
++  void* prev;
++};
++
++struct PS4CamPrivArea
++{
++  void* entries[2];
++};
++
++struct PS4CamHeader
++{
++  PS4CamPInfo pinfo;
++  PS4CamLinks xpt_links;
++  PS4CamLinks sim_links;
++  PS4CamLinks periph_links;
++  u32 retry_count;
++  void* cbfcnp;
++  u32 func_code;
++  u32 status;
++  void* path;
++  u32 path_id;
++  u32 target_id;
++  u32 target_lun;
++  u32 flags;
++  PS4CamPrivArea periph_priv;
++  PS4CamPrivArea sim_priv;
++  u32 timeout;
++  void* timeout_ch;
++};
++
++struct PS4CamGetDevList
++{
++  PS4CamHeader ccb_h;
++  char periph_name[16];
++  u32 unit_number;
++  u32 generation;
++  u32 index;
++  u32 status;
++};
++
++struct PS4CamScsiIO
++{
++  PS4CamHeader ccb_h;
++  void* next_ccb;
++  u8* req_map;
++  u8* data_ptr;
++  u32 dxfer_len;
++  u8 sense_data[18];
++  u8 sense_len;
++  u8 cdb_len;
++  u16 sglist_cnt;
++  u8 scsi_status;
++  u8 sense_resid;
++  u32 resid;
++  u8 cdb[16];
++  u8* msg_ptr;
++  u16 msg_len;
++  u8 tag_action;
++  u32 tag_id;
++  u32 init_id;
++};
++
++union PS4CamCCB
++{
++  PS4CamHeader ccb_h;
++  PS4CamGetDevList cgdl;
++  PS4CamScsiIO csio;
++  u8 reserved[PS4_CAM_CCB_SIZE];
++};
++
++static_assert(sizeof(void*) == 8);
++static_assert(sizeof(PS4CamHeader) == 152);
++static_assert(offsetof(PS4CamScsiIO, data_ptr) == 168);
++static_assert(offsetof(PS4CamScsiIO, resid) == 204);
++static_assert(offsetof(PS4CamScsiIO, cdb) == 208);
++static_assert(sizeof(PS4CamCCB) == PS4_CAM_CCB_SIZE);
++
++static u32 ReadBE32(const u8* p)
++{
++  return (static_cast<u32>(p[0]) << 24) | (static_cast<u32>(p[1]) << 16) |
++         (static_cast<u32>(p[2]) << 8) | static_cast<u32>(p[3]);
++}
++
++static u16 ReadBE16(const u8* p)
++{
++  return static_cast<u16>((static_cast<u16>(p[0]) << 8) | p[1]);
++}
++
++static bool IsPS4CDDeviceName(const char* filename)
++{
++  if (!filename || std::strncmp(filename, "/dev/cd", 7) != 0)
++    return false;
++  const char* p = filename + 7;
++  if (!*p)
++    return false;
++  for (; *p; p++)
++  {
++    if (*p < '0' || *p > '9')
++      return false;
++  }
++  return true;
++}
++
++static int OpenPS4PassThrough(int cd_fd, std::string* path_out)
++{
++  PS4CamCCB ccb{};
++  ccb.cgdl.ccb_h.func_code = PS4_CAM_XPT_GDEVLIST;
++  if (ioctl(cd_fd, PS4_CAM_GET_PASS_THRU, &ccb) != 0 ||
++      ccb.cgdl.status == PS4_CAM_GDEVLIST_ERROR || ccb.cgdl.periph_name[0] == '\0')
++  {
++    Log_ErrorFmt("CAMGETPASSTHRU failed for optical device (errno {})", errno);
++    return -1;
++  }
++
++  char path[48];
++  std::snprintf(path, sizeof(path), "/dev/%.16s%u", ccb.cgdl.periph_name, ccb.cgdl.unit_number);
++  if (path_out)
++    *path_out = path;
++
++  int fd = open(path, O_RDWR);
++  if (fd < 0)
++    fd = open(path, O_RDONLY);
++  if (fd < 0)
++    Log_ErrorFmt("Could not open SCSI pass-through device '{}': errno {}", path, errno);
++  return fd;
++}
++
++} // namespace
++
++namespace {
++
++class CDImageDevicePS4 : public CDImage
++{
++public:
++  CDImageDevicePS4() = default;
++  ~CDImageDevicePS4() override
++  {
++    if (m_pass_fd >= 0)
++      close(m_pass_fd);
++    if (m_cd_fd >= 0)
++      close(m_cd_fd);
++  }
++
++  bool Open(const char* filename, Error* error);
++  bool ReadSubChannelQ(SubChannelQ* subq, const Index& index, LBA lba_in_index) override;
++  bool HasNonStandardSubchannel() const override;
++
++protected:
++  bool ReadSectorFromIndex(void* buffer, const Index& index, LBA lba_in_index) override;
++
++private:
++  std::optional<u32> DoSCSICommand(std::span<const u8> cdb, std::span<u8> out_buffer);
++  std::optional<u32> DoSCSIRead(LBA lba, SCSIReadMode read_mode);
++  bool ReadSectorToBuffer(LBA lba);
++  bool ReadTOC(Error* error);
++  bool DetermineReadMode(Error* error);
++
++  int m_cd_fd = -1;
++  int m_pass_fd = -1;
++  LBA m_current_lba = ~static_cast<LBA>(0);
++  SCSIReadMode m_scsi_read_mode = SCSIReadMode::None;
++  bool m_has_valid_subcode = false;
++  std::array<u8, CD_RAW_SECTOR_WITH_SUBCODE_SIZE> m_buffer{};
++};
++
++} // namespace
++
++std::optional<u32> CDImageDevicePS4::DoSCSICommand(std::span<const u8> cdb, std::span<u8> out_buffer)
++{
++  if (m_pass_fd < 0 || cdb.empty() || cdb.size() > sizeof(PS4CamScsiIO::cdb))
++    return std::nullopt;
++
++  PS4CamCCB ccb{};
++  ccb.csio.ccb_h.func_code = PS4_CAM_XPT_SCSI_IO;
++  ccb.csio.ccb_h.retry_count = 1;
++  ccb.csio.ccb_h.flags = (out_buffer.empty() ? PS4_CAM_DIR_NONE : PS4_CAM_DIR_IN) | PS4_CAM_DEV_QFRZDIS;
++  ccb.csio.ccb_h.timeout = 15000;
++  ccb.csio.data_ptr = out_buffer.empty() ? nullptr : out_buffer.data();
++  ccb.csio.dxfer_len = static_cast<u32>(out_buffer.size());
++  ccb.csio.sense_len = sizeof(ccb.csio.sense_data);
++  ccb.csio.cdb_len = static_cast<u8>(cdb.size());
++  ccb.csio.tag_action = PS4_MSG_SIMPLE_Q_TAG;
++  std::memcpy(ccb.csio.cdb, cdb.data(), cdb.size());
++
++  if (ioctl(m_pass_fd, PS4_CAM_IO_COMMAND, &ccb) != 0)
++  {
++    Log_ErrorFmt("CAMIOCOMMAND for SCSI opcode {:02X} failed: errno {}", cdb[0], errno);
++    return std::nullopt;
++  }
++
++  const u32 status = ccb.csio.ccb_h.status;
++  if ((status & PS4_CAM_STATUS_MASK) == PS4_CAM_REQ_CMP)
++  {
++    if (out_buffer.empty())
++      return 0;
++    if (ccb.csio.resid == 0)
++      return static_cast<u32>(out_buffer.size());
++
++    const u32 received = ccb.csio.resid < out_buffer.size() ?
++                           static_cast<u32>(out_buffer.size()) - ccb.csio.resid : 0;
++    Log_ErrorFmt("SCSI opcode {:02X} transferred only {} of {} bytes", cdb[0], received, out_buffer.size());
++    return std::nullopt;
++  }
++
++  if ((status & PS4_CAM_STATUS_MASK) == PS4_CAM_SCSI_STATUS_ERROR && (status & PS4_CAM_AUTOSNS_VALID))
++  {
++    const u32 sense_size = sizeof(ccb.csio.sense_data) -
++                           std::min<u32>(ccb.csio.sense_resid, sizeof(ccb.csio.sense_data));
++    if (sense_size >= 14)
++    {
++      Log_WarningFmt("SCSI opcode {:02X} sense: key {:X}, ASC {:02X}, ASCQ {:02X}",
++                     cdb[0], ccb.csio.sense_data[2] & 0x0F, ccb.csio.sense_data[12], ccb.csio.sense_data[13]);
++    }
++  }
++  Log_ErrorFmt("SCSI opcode {:02X} failed: CAM status {:X}, SCSI status {:X}",
++               cdb[0], status, ccb.csio.scsi_status);
++  return std::nullopt;
++}
++
++bool CDImageDevicePS4::ReadTOC(Error* error)
++{
++  // MMC READ TOC/PMA/ATIP, format 0: track descriptors plus the lead-out.
++  std::array<u8, 804> toc{};
++  std::array<u8, 10> cdb{};
++  cdb[0] = 0x43;
++  cdb[7] = static_cast<u8>(toc.size() >> 8);
++  cdb[8] = static_cast<u8>(toc.size());
++  if (!DoSCSICommand(cdb, toc).has_value())
++  {
++    Error::SetString(error, "SCSI READ TOC failed for the optical drive");
++    return false;
++  }
++
++  const u32 total_size = std::min<u32>(static_cast<u32>(toc.size()), ReadBE16(toc.data()) + 2);
++  if (total_size < 12 || toc[3] < toc[2])
++  {
++    Error::SetString(error, "The optical drive returned an invalid or empty CD table of contents");
++    return false;
++  }
++
++  Log_DevFmt("PS4 optical drive TOC: first track {}, last track {}", toc[2], toc[3]);
++  LBA disc_lba = 0;
++  u32 last_track_lba = 0;
++  bool found_leadout = false;
++
++  for (u32 offset = 4; offset + 8 <= total_size; offset += 8)
++  {
++    const u8* entry = toc.data() + offset;
++    const u32 track_num = entry[2];
++    const u32 track_lba = ReadBE32(entry + 4);
++    if (track_num == LEAD_OUT_TRACK_NUMBER)
++    {
++      if (m_tracks.empty() || track_lba < last_track_lba)
++      {
++        Error::SetString(error, "The optical drive returned an invalid lead-out position");
++        return false;
++      }
++
++      const LBA last_track_length = static_cast<LBA>(track_lba - last_track_lba);
++      m_tracks.back().length += last_track_length;
++      m_indices.back().length += last_track_length;
++      disc_lba += last_track_length;
++      AddLeadOutIndex();
++      found_leadout = true;
++      break;
++    }
++
++    if (track_num == 0 || track_num > MAX_TRACK_NUMBER)
++      continue;
++
++    if (!m_tracks.empty())
++    {
++      if (track_num < m_tracks.back().track_number || track_lba < last_track_lba)
++      {
++        Error::SetString(error, "The optical drive returned an out-of-order CD table of contents");
++        return false;
++      }
++      const LBA previous_track_length = static_cast<LBA>(track_lba - last_track_lba);
++      m_tracks.back().length += previous_track_length;
++      m_indices.back().length += previous_track_length;
++      disc_lba += previous_track_length;
++    }
++
++    last_track_lba = track_lba;
++    const u8 adr_control = entry[1];
++    SubChannelQ::Control control{};
++    control.bits = static_cast<u8>(((adr_control >> 4) & 0x0F) | ((adr_control & 0x0F) << 4));
++    const TrackMode track_mode = control.data ? TrackMode::Mode2Raw : TrackMode::Audio;
++
++    // The first track's two-second pregap is represented in the same way as
++    // the Linux and Windows CD-image backends.
++    const u32 pregap_frames = m_tracks.empty() ? (FRAMES_PER_SECOND * 2) : 0;
++    if (pregap_frames)
++    {
++      Index pregap_index = {};
++      pregap_index.start_lba_on_disc = disc_lba;
++      pregap_index.start_lba_in_track = static_cast<LBA>(-static_cast<s32>(pregap_frames));
++      pregap_index.length = pregap_frames;
++      pregap_index.track_number = track_num;
++      pregap_index.index_number = 0;
++      pregap_index.mode = track_mode;
++      pregap_index.submode = SubchannelMode::None;
++      pregap_index.control.bits = control.bits;
++      pregap_index.is_pregap = true;
++      m_indices.push_back(pregap_index);
++      disc_lba += pregap_frames;
++    }
++
++    m_tracks.push_back(Track{static_cast<u8>(track_num), disc_lba, static_cast<u32>(m_indices.size()),
++                             0, track_mode, SubchannelMode::None, control});
++    Index index1{};
++    index1.start_lba_on_disc = disc_lba;
++    index1.start_lba_in_track = 0;
++    index1.length = 0;
++    index1.track_number = static_cast<u8>(track_num);
++    index1.index_number = 1;
++    index1.file_index = 0;
++    index1.file_sector_size = RAW_SECTOR_SIZE;
++    index1.file_offset = track_lba;
++    index1.mode = track_mode;
++    index1.submode = SubchannelMode::None;
++    index1.control.bits = control.bits;
++    index1.is_pregap = false;
++    m_indices.push_back(index1);
++  }
++
++  if (m_tracks.empty() || !found_leadout)
++  {
++    Error::SetString(error, "The optical drive did not return a complete CD table of contents");
++    return false;
++  }
++
++  m_lba_count = disc_lba;
++  Log_DevFmt("PS4 optical drive: {} tracks, {} LBAs", m_tracks.size(), m_lba_count);
++  return true;
++}
++
++bool CDImageDevicePS4::Open(const char* filename, Error* error)
++{
++  m_filename = filename;
++  m_cd_fd = open(filename, O_RDONLY);
++  if (m_cd_fd < 0)
++  {
++    Error::SetErrno(error, "Failed to open PS4 optical device: ", errno);
++    return false;
++  }
++
++  std::string pass_path;
++  m_pass_fd = OpenPS4PassThrough(m_cd_fd, &pass_path);
++  if (m_pass_fd < 0)
++  {
++    Error::SetStringFmt(error, "Could not open the SCSI pass-through device for '{}'", filename);
++    return false;
++  }
++  Log_DevFmt("PS4 optical device '{}' uses SCSI pass-through '{}'", filename, pass_path);
++
++  const std::array<u8, 6> ready_cdb = {0x00, 0, 0, 0, 0, 0}; // TEST UNIT READY
++  if (!DoSCSICommand(ready_cdb, {}).has_value())
++  {
++    Error::SetString(error, "The optical drive is not ready or no disc is inserted");
++    return false;
++  }
++
++  if (!ReadTOC(error))
++    return false;
++  if (!DetermineReadMode(error))
++    return false;
++
++  return Seek(1, Position{0, 0, 0});
++}
++
++std::optional<u32> CDImageDevicePS4::DoSCSIRead(LBA lba, SCSIReadMode read_mode)
++{
++  u8 cdb[SCSI_CMD_LENGTH];
++  FillSCSIReadCommand(cdb, lba, read_mode);
++  const u32 size = SCSIReadCommandOutputSize(read_mode);
++  return DoSCSICommand(std::span<const u8>(cdb, sizeof(cdb)), std::span<u8>(m_buffer.data(), size));
++}
++
++bool CDImageDevicePS4::ReadSectorToBuffer(LBA lba)
++{
++  if (m_scsi_read_mode == SCSIReadMode::None)
++    return false;
++
++  const u32 expected_size = SCSIReadCommandOutputSize(m_scsi_read_mode);
++  const std::optional<u32> size = DoSCSIRead(lba, m_scsi_read_mode);
++  if (size.value_or(0) != expected_size)
++  {
++    Log_ErrorFmt("PS4 optical read of LBA {} failed: got {} of {} bytes",
++                 lba, size.value_or(0), expected_size);
++    return false;
++  }
++
++  m_current_lba = lba;
++  return true;
++}
++
++bool CDImageDevicePS4::DetermineReadMode(Error* error)
++{
++  const LBA track_1_lba = static_cast<LBA>(m_indices[m_tracks[0].first_index].file_offset);
++  const LBA track_1_subq_lba = track_1_lba + FRAMES_PER_SECOND * 2;
++  const bool check_subcode = ShouldTryReadingSubcode();
++  std::optional<u32> transfer_size;
++
++  Log_DevPrint("PS4: trying SCSI READ CD with full subcode...");
++  if (check_subcode && (transfer_size = DoSCSIRead(track_1_lba, SCSIReadMode::Full)).has_value() &&
++      VerifySCSIReadData(std::span<u8>(m_buffer.data(), transfer_size.value()), SCSIReadMode::Full, track_1_subq_lba))
++  {
++    m_scsi_read_mode = SCSIReadMode::Full;
++    m_has_valid_subcode = true;
++    return true;
++  }
++
++  Log_WarningPrint("PS4: full subcode read failed; trying SubQ only...");
++  if (check_subcode && (transfer_size = DoSCSIRead(track_1_lba, SCSIReadMode::SubQOnly)).has_value() &&
++      VerifySCSIReadData(std::span<u8>(m_buffer.data(), transfer_size.value()), SCSIReadMode::SubQOnly,
++                         track_1_subq_lba))
++  {
++    m_scsi_read_mode = SCSIReadMode::SubQOnly;
++    m_has_valid_subcode = true;
++    return true;
++  }
++
++  Log_WarningPrint("PS4: subchannel read failed; trying 2352-byte READ CD...");
++  if ((transfer_size = DoSCSIRead(track_1_lba, SCSIReadMode::Raw)).has_value() &&
++      VerifySCSIReadData(std::span<u8>(m_buffer.data(), transfer_size.value()), SCSIReadMode::Raw, track_1_subq_lba))
++  {
++    m_scsi_read_mode = SCSIReadMode::Raw;
++    m_has_valid_subcode = false;
++    Log_WarningPrint("PS4: using raw sectors without subchannel; copy-protected games may not work");
++    return true;
++  }
++
++  Error::SetString(error, "The PS4 optical drive could not return raw CD sectors using SCSI READ CD");
++  return false;
++}
++
++bool CDImageDevicePS4::ReadSubChannelQ(SubChannelQ* subq, const Index& index, LBA lba_in_index)
++{
++  if (index.file_sector_size == 0 || !m_has_valid_subcode)
++    return CDImage::ReadSubChannelQ(subq, index, lba_in_index);
++
++  const LBA offset = static_cast<LBA>(index.file_offset) + lba_in_index;
++  if (m_current_lba != offset && !ReadSectorToBuffer(offset))
++    return false;
++
++  if (m_scsi_read_mode == SCSIReadMode::SubQOnly)
++  {
++    std::memcpy(subq->data.data(), m_buffer.data() + RAW_SECTOR_SIZE, SUBCHANNEL_BYTES_PER_FRAME);
++  }
++  else
++  {
++    u8 deinterleaved_subcode[ALL_SUBCODE_SIZE];
++    DeinterleaveSubcode(m_buffer.data() + RAW_SECTOR_SIZE, deinterleaved_subcode);
++    std::memcpy(subq->data.data(), deinterleaved_subcode + SUBCHANNEL_BYTES_PER_FRAME,
++                SUBCHANNEL_BYTES_PER_FRAME);
++  }
++  return true;
++}
++
++bool CDImageDevicePS4::HasNonStandardSubchannel() const
++{
++  return m_has_valid_subcode;
++}
++
++bool CDImageDevicePS4::ReadSectorFromIndex(void* buffer, const Index& index, LBA lba_in_index)
++{
++  if (index.file_sector_size == 0)
++    return false;
++
++  const LBA offset = static_cast<LBA>(index.file_offset) + lba_in_index;
++  if (m_current_lba != offset && !ReadSectorToBuffer(offset))
++    return false;
++
++  std::memcpy(buffer, m_buffer.data(), RAW_SECTOR_SIZE);
++  return true;
++}
++
++std::unique_ptr<CDImage> CDImage::OpenDeviceImage(const char* filename, Error* error)
++{
++  std::unique_ptr<CDImageDevicePS4> image = std::make_unique<CDImageDevicePS4>();
++  if (!image->Open(filename, error))
++    return {};
++  return image;
++}
++
++std::vector<std::pair<std::string, std::string>> CDImage::GetDeviceList()
++{
++  std::vector<std::pair<std::string, std::string>> ret;
++  for (u32 i = 0; i < 8; i++)
++  {
++    const std::string path = fmt::format("/dev/cd{}", i);
++    struct stat st {};
++    if (stat(path.c_str(), &st) == 0 && S_ISCHR(st.st_mode))
++      ret.emplace_back(path, path);
++  }
++  return ret;
++}
++
++bool CDImage::IsDeviceName(const char* filename)
++{
++  if (!IsPS4CDDeviceName(filename))
++    return false;
++  struct stat st {};
++  return (stat(filename, &st) == 0 && S_ISCHR(st.st_mode));
++}
++
+ #endif
