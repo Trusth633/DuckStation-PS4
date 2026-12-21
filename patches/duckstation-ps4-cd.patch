@@ -187,64 +187,50 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +  return true;
 +}
 +
-+static int OpenPS4PassThrough(const char* cd_device, std::string* path_out, u32* path_id,
++static int OpenPS4PassThrough(int cd_fd, const char* cd_device, std::string* path_out, u32* path_id,
 +                               u32* target_id, u32* target_lun)
 +{
-+  if (!IsPS4CDDeviceName(cd_device))
++  if (cd_fd < 0 || !IsPS4CDDeviceName(cd_device))
 +    return -1;
 +
-+  const u32 cd_unit = static_cast<u32>(std::strtoul(cd_device + 7, nullptr, 10));
-+  int xpt_fd = open("/dev/xpt0", O_RDWR);
-+  if (xpt_fd < 0)
++  // CAMGETPASSTHRU is issued on the opened peripheral (e.g. /dev/cd1).
++  // Its returned CCB contains the pass device name/unit and CAM path tuple.
++  PS4CamCCB ccb{};
++  ccb.cgdl.ccb_h.func_code = PS4_CAM_XPT_GDEVLIST;
++  if (ioctl(cd_fd, PS4_CAM_GET_PASS_THRU, &ccb) != 0)
 +  {
-+    Log_ErrorFmt("Could not open CAM transport device '/dev/xpt0': errno {}", errno);
++    Log_ErrorFmt("CAMGETPASSTHRU failed for '{}': errno {}", cd_device, errno);
 +    return -1;
 +  }
 +
-+  PS4CamCCB ccb{};
-+  ccb.cgdl.ccb_h.func_code = PS4_CAM_XPT_GDEVLIST;
-+  std::memcpy(ccb.cgdl.periph_name, "cd", 3);
-+  ccb.cgdl.unit_number = cd_unit;
-+  if (ioctl(xpt_fd, PS4_CAM_GET_PASS_THRU, &ccb) != 0 ||
-+      ccb.cgdl.status == PS4_CAM_GDEVLIST_ERROR || ccb.cgdl.periph_name[0] == '\0')
++  if (ccb.cgdl.status == PS4_CAM_GDEVLIST_ERROR || ccb.cgdl.periph_name[0] == '\0')
 +  {
-+    Log_ErrorFmt("CAMGETPASSTHRU failed for '{}': errno {}", cd_device, errno);
-+    close(xpt_fd);
++    Log_ErrorFmt("CAMGETPASSTHRU returned no pass device for '{}': CAM status {}", cd_device,
++                 ccb.cgdl.status);
 +    return -1;
 +  }
 +
 +  char path[48];
 +  std::snprintf(path, sizeof(path), "/dev/%.16s%u", ccb.cgdl.periph_name, ccb.cgdl.unit_number);
-+  close(xpt_fd);
 +  if (path_out)
 +    *path_out = path;
-+
-+  const int fd = open(path, O_RDWR);
-+  if (fd < 0)
-+  {
-+    Log_ErrorFmt("Could not open SCSI pass-through device '{}': errno {}", path, errno);
-+    return -1;
-+  }
-+
-+  // Query the pass device itself for the CAM path/target/LUN used by XPT_SCSI_IO.
-+  ccb = {};
-+  ccb.cgdl.ccb_h.func_code = PS4_CAM_XPT_GDEVLIST;
-+  if (ioctl(fd, PS4_CAM_GET_PASS_THRU, &ccb) != 0)
-+  {
-+    Log_ErrorFmt("CAMGETPASSTHRU failed on '{}': errno {}", path, errno);
-+    close(fd);
-+    return -1;
-+  }
-+
 +  if (path_id)
 +    *path_id = ccb.cgdl.ccb_h.path_id;
 +  if (target_id)
 +    *target_id = ccb.cgdl.ccb_h.target_id;
 +  if (target_lun)
 +    *target_lun = ccb.cgdl.ccb_h.target_lun;
++
++  int fd = open(path, O_RDWR);
++  if (fd < 0)
++    fd = open(path, O_RDONLY);
++  if (fd < 0)
++  {
++    Log_ErrorFmt("Could not open SCSI pass-through device '{}': errno {}", path, errno);
++    return -1;
++  }
 +  return fd;
 +}
-+
 +} // namespace
 +
 +namespace {
@@ -472,7 +458,7 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +  }
 +
 +  std::string pass_path;
-+  m_pass_fd = OpenPS4PassThrough(filename, &pass_path, &m_path_id, &m_target_id, &m_target_lun);
++  m_pass_fd = OpenPS4PassThrough(m_cd_fd, filename, &pass_path, &m_path_id, &m_target_id, &m_target_lun);
 +  if (m_pass_fd < 0)
 +  {
 +    Error::SetStringFmt(error, "Could not open the SCSI pass-through device for '{}'", filename);
