@@ -315,7 +315,10 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +    // MMC commands such as READ TOC may legitimately return less data than
 +    // the allocation length. Return the actual transfer size; callers which
 +    // require a complete sector validate the exact size themselves.
-+    return static_cast<u32>(out_buffer.size()) - ccb.csio.resid;
++    const u32 transferred = static_cast<u32>(out_buffer.size()) - ccb.csio.resid;
++    Log_DevFmt("SCSI opcode {:02X} completed: CAM status {:X}, SCSI status {:02X}, requested {}, transferred {}, residual {}",
++               cdb[0], status, ccb.csio.scsi_status, out_buffer.size(), transferred, ccb.csio.resid);
++    return transferred;
 +  }
 +
 +  if ((status & PS4_CAM_STATUS_MASK) == PS4_CAM_SCSI_STATUS_ERROR && (status & PS4_CAM_AUTOSNS_VALID))
@@ -328,8 +331,9 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +                     cdb[0], ccb.csio.sense_data[2] & 0x0F, ccb.csio.sense_data[12], ccb.csio.sense_data[13]);
 +    }
 +  }
-+  Log_ErrorFmt("SCSI opcode {:02X} failed: CAM status {:X}, SCSI status {:X}",
-+               cdb[0], status, ccb.csio.scsi_status);
++  Log_ErrorFmt("SCSI opcode {:02X} failed: CAM status {:X}, SCSI status {:02X}, residual {}, sense residual {}, autosense valid {}",
++               cdb[0], status, ccb.csio.scsi_status, ccb.csio.resid, ccb.csio.sense_resid,
++               (status & PS4_CAM_AUTOSNS_VALID) != 0);
 +  return std::nullopt;
 +}
 +
@@ -493,6 +497,9 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +  u8 cdb[SCSI_CMD_LENGTH];
 +  FillSCSIReadCommand(cdb, lba, read_mode);
 +  const u32 size = SCSIReadCommandOutputSize(read_mode);
++  Log_DevFmt("PS4 READ CD request: LBA {}, mode {}, allocation {} bytes, CDB {:02X} {:02X} {:02X} {:02X} {:02X} {:02X} {:02X} {:02X} {:02X} {:02X} {:02X} {:02X}",
++             lba, static_cast<u32>(read_mode), size, cdb[0], cdb[1], cdb[2], cdb[3], cdb[4], cdb[5],
++             cdb[6], cdb[7], cdb[8], cdb[9], cdb[10], cdb[11]);
 +  return DoSCSICommand(std::span<const u8>(cdb, sizeof(cdb)), std::span<u8>(m_buffer.data(), size));
 +}
 +
@@ -522,32 +529,49 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +  std::optional<u32> transfer_size;
 +
 +  Log_DevPrint("PS4: trying SCSI READ CD with full subcode...");
-+  if (check_subcode && (transfer_size = DoSCSIRead(track_1_lba, SCSIReadMode::Full)).has_value() &&
-+      VerifySCSIReadData(std::span<u8>(m_buffer.data(), transfer_size.value()), SCSIReadMode::Full, track_1_subq_lba))
++  transfer_size = check_subcode ? DoSCSIRead(track_1_lba, SCSIReadMode::Full) : std::nullopt;
++  if (transfer_size.has_value())
 +  {
++    const bool valid = VerifySCSIReadData(std::span<u8>(m_buffer.data(), transfer_size.value()),
++                                          SCSIReadMode::Full, track_1_subq_lba);
++    Log_DevFmt("PS4 full-subcode verification: {} bytes, valid {}", transfer_size.value(), valid);
++    if (valid)
++    {
 +    m_scsi_read_mode = SCSIReadMode::Full;
 +    m_has_valid_subcode = true;
 +    return true;
++    }
 +  }
 +
 +  Log_WarningPrint("PS4: full subcode read failed; trying SubQ only...");
-+  if (check_subcode && (transfer_size = DoSCSIRead(track_1_lba, SCSIReadMode::SubQOnly)).has_value() &&
-+      VerifySCSIReadData(std::span<u8>(m_buffer.data(), transfer_size.value()), SCSIReadMode::SubQOnly,
-+                         track_1_subq_lba))
++  transfer_size = check_subcode ? DoSCSIRead(track_1_lba, SCSIReadMode::SubQOnly) : std::nullopt;
++  if (transfer_size.has_value())
 +  {
++    const bool valid = VerifySCSIReadData(std::span<u8>(m_buffer.data(), transfer_size.value()),
++                                          SCSIReadMode::SubQOnly, track_1_subq_lba);
++    Log_DevFmt("PS4 SubQ verification: {} bytes, valid {}", transfer_size.value(), valid);
++    if (valid)
++    {
 +    m_scsi_read_mode = SCSIReadMode::SubQOnly;
 +    m_has_valid_subcode = true;
 +    return true;
++    }
 +  }
 +
 +  Log_WarningPrint("PS4: subchannel read failed; trying 2352-byte READ CD...");
-+  if ((transfer_size = DoSCSIRead(track_1_lba, SCSIReadMode::Raw)).has_value() &&
-+      VerifySCSIReadData(std::span<u8>(m_buffer.data(), transfer_size.value()), SCSIReadMode::Raw, track_1_subq_lba))
++  transfer_size = DoSCSIRead(track_1_lba, SCSIReadMode::Raw);
++  if (transfer_size.has_value())
 +  {
++    const bool valid = VerifySCSIReadData(std::span<u8>(m_buffer.data(), transfer_size.value()),
++                                          SCSIReadMode::Raw, track_1_subq_lba);
++    Log_DevFmt("PS4 raw-sector verification: {} bytes, valid {}", transfer_size.value(), valid);
++    if (valid)
++    {
 +    m_scsi_read_mode = SCSIReadMode::Raw;
 +    m_has_valid_subcode = false;
 +    Log_WarningPrint("PS4: using raw sectors without subchannel; copy-protected games may not work");
 +    return true;
++    }
 +  }
 +
 +  Error::SetString(error, "The PS4 optical drive could not return raw CD sectors using SCSI READ CD");
