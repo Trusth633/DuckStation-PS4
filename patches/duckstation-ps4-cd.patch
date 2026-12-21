@@ -325,21 +325,21 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +    return transferred;
 +  }
 +
-+  m_last_scsi_error = fmt::format("CAM status {:X}, SCSI status {:02X}, residual {}, sense residual {}, autosense valid {}",
++  m_last_scsi_error = fmt::format("CAM={:X} SCSI={:02X} RES={} SR={} AS={}",
 +                                  status, ccb.csio.scsi_status, ccb.csio.resid, ccb.csio.sense_resid,
 +                                  (status & PS4_CAM_AUTOSNS_VALID) != 0);
-+  if ((status & PS4_CAM_STATUS_MASK) == PS4_CAM_SCSI_STATUS_ERROR && (status & PS4_CAM_AUTOSNS_VALID))
++  if (status & PS4_CAM_AUTOSNS_VALID)
 +  {
 +    const u32 sense_size = sizeof(ccb.csio.sense_data) -
 +                           std::min<u32>(ccb.csio.sense_resid, sizeof(ccb.csio.sense_data));
 +    if (sense_size >= 14)
 +    {
-+      m_last_scsi_error += fmt::format("; sense key {:X}, ASC {:02X}, ASCQ {:02X}",
++      m_last_scsi_error += fmt::format(" SK={:X} ASC={:02X} ASCQ={:02X}",
 +                                        ccb.csio.sense_data[2] & 0x0F,
 +                                        ccb.csio.sense_data[12], ccb.csio.sense_data[13]);
-+      Log_WarningFmt("SCSI opcode {:02X}: {}", cdb[0], m_last_scsi_error);
 +    }
 +  }
++  Log_ErrorFmt("SCSI opcode {:02X}: {}", cdb[0], m_last_scsi_error);
 +  Log_ErrorFmt("SCSI opcode {:02X} failed: CAM status {:X}, SCSI status {:02X}, residual {}, sense residual {}, autosense valid {}",
 +               cdb[0], status, ccb.csio.scsi_status, ccb.csio.resid, ccb.csio.sense_resid,
 +               (status & PS4_CAM_AUTOSNS_VALID) != 0);
