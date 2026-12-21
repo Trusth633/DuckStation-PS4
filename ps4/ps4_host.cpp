@@ -497,7 +497,8 @@ __attribute__((constructor(200))) static void ps4_host_early_init()
   }
   LOG_INFO("DuckStation for PS4 v{}, data in {}", version, dir);
   ps4_boot_trace("main");
-  ExecMethod();
+  // Probe executable-memory methods lazily, when the JIT is first queried.
+  // Avoid running kernel memory-mapping probes from a static constructor.
 }
 
 extern "C" void ps4_crash_guest_info()
