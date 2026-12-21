@@ -7,6 +7,7 @@ REPO="https://github.com/RSDuck/duckstation.git"
 BRANCH="switch-port"
 COMMIT="a7feccf54eadf6a54bebbf90ff1b4f327716c9ec"
 PATCH="$HERE/../patches/duckstation-ps4.patch"
+CD_PATCH="$HERE/../patches/duckstation-ps4-cd.patch"
 
 mkdir -p "$PSB/src"
 if [ ! -d "$SRC/.git" ]; then
@@ -19,19 +20,17 @@ if [ "$(git -C "$SRC" rev-parse HEAD)" != "$COMMIT" ]; then
     git -C "$SRC" clean -qfd
 fi
 
-if git -C "$SRC" apply --reverse --check "$PATCH" 2>/dev/null; then
-    echo "  DuckStation: PS4 patch already applied"
+# The CD patch can change independently of the main port patch. Check both
+# against the cached source; if either differs, rebuild the patched tree from
+# the pinned upstream commit so an older cached patch is never layered on top.
+if git -C "$SRC" apply --reverse --check "$PATCH" 2>/dev/null &&
+   git -C "$SRC" apply --reverse --check "$CD_PATCH" 2>/dev/null; then
+    echo "  DuckStation: PS4 and physical CD patches already applied"
 else
     git -C "$SRC" reset -q --hard "$COMMIT"
     git -C "$SRC" clean -qfd
     git -C "$SRC" apply --whitespace=nowarn "$PATCH"
     echo "  DuckStation: PS4 patch applied"
-fi
-
-CD_PATCH="$HERE/../patches/duckstation-ps4-cd.patch"
-if git -C "$SRC" apply --reverse --check "$CD_PATCH" 2>/dev/null; then
-    echo "  DuckStation: PS4 physical CD patch already applied"
-else
     git -C "$SRC" apply --whitespace=nowarn "$CD_PATCH"
     echo "  DuckStation: PS4 physical CD patch applied"
 fi
