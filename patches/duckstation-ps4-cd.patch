@@ -1,7 +1,7 @@
 diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 --- a/src/util/cd_image_device.cpp
 +++ b/src/util/cd_image_device.cpp
-@@ -1146,18 +1146,688 @@
+@@ -1146,18 +1146,707 @@
 -#else
 -
 -std::unique_ptr<CDImage> CDImage::OpenDeviceImage(const char* filename, Error* error)
@@ -327,7 +327,7 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +  ccb.csio.dxfer_len = static_cast<u32>(out_buffer.size());
 +  ccb.csio.sense_len = sizeof(ccb.csio.sense_data);
 +  ccb.csio.cdb_len = static_cast<u8>(cdb.size());
-+  // Use an untagged command for maximum compatibility with USB optical drives.
++  // The simple queue tag is explicitly enabled above for CAM compatibility.
 +  std::memcpy(ccb.csio.cdb, cdb.data(), cdb.size());
 +
 +  if (ioctl(m_pass_fd, PS4_CAM_IO_COMMAND, &ccb) != 0)
@@ -571,6 +571,21 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +  const LBA track_1_lba = static_cast<LBA>(m_indices[m_tracks[0].first_index].file_offset);
 +  const LBA track_1_subq_lba = track_1_lba + FRAMES_PER_SECOND * 2;
 +  const bool check_subcode = ShouldTryReadingSubcode();
++  // Probe ordinary user-data reads first. This distinguishes a general CAM
++  // transport failure from a drive/bridge which rejects raw READ CD transfers.
++  std::array<u8, 2048> read10_buffer{};
++  u8 read10_cdb[10] = {0x28}; // READ(10), one 2048-byte user-data block
++  read10_cdb[2] = Truncate8(static_cast<u32>(track_1_lba) >> 24);
++  read10_cdb[3] = Truncate8(static_cast<u32>(track_1_lba) >> 16);
++  read10_cdb[4] = Truncate8(static_cast<u32>(track_1_lba) >> 8);
++  read10_cdb[5] = Truncate8(static_cast<u32>(track_1_lba));
++  read10_cdb[8] = 1;
++  const std::optional<u32> read10_size =
++    DoSCSICommand(std::span<const u8>(read10_cdb, sizeof(read10_cdb)), read10_buffer);
++  const std::string read10_result =
++    read10_size.has_value() ? fmt::format("OK {} bytes", read10_size.value()) : m_last_scsi_error;
++  Log_DevFmt("PS4 READ(10) diagnostic at LBA {}: {}", track_1_lba, read10_result);
++
 +  std::optional<u32> transfer_size;
 +
 +  Log_DevPrint("PS4: trying SCSI READ CD with full subcode...");
@@ -619,7 +634,8 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +    }
 +  }
 +
-+  Error::SetStringFmt(error, "PS4 SCSI READ CD failed. Last result: {}",
++  Error::SetStringFmt(error, "PS4 SCSI READ CD failed. READ(10) diagnostic: {}. Last READ CD result: {}",
++                      read10_result,
 +                      m_last_scsi_error.empty() ? "no SCSI status was returned" : m_last_scsi_error);
 +  return false;
 +}
