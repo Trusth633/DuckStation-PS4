@@ -41,7 +41,7 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +static constexpr unsigned long PS4_CAM_GET_PASS_THRU = 0xC4A81603;
 +static constexpr u32 PS4_CAM_CCB_SIZE = 0x4A8;
 +static constexpr u32 PS4_CAM_XPT_GDEVLIST = 0x03;
-+static constexpr u32 PS4_CAM_XPT_SCSI_IO = 0x801;
++static constexpr u32 PS4_CAM_XPT_SCSI_IO = 0x901; // Orbis XPT_SCSI_IO
 +static constexpr u32 PS4_CAM_REQ_CMP = 0x01;
 +static constexpr u32 PS4_CAM_SCSI_STATUS_ERROR = 0x0C;
 +static constexpr u32 PS4_CAM_STATUS_MASK = 0x3F;
