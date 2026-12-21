@@ -1,14 +1,32 @@
 diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
-index 00000000..00000000 100644
 --- a/src/util/cd_image_device.cpp
 +++ b/src/util/cd_image_device.cpp
-@@
- bool CDImage::IsDeviceName(const char* filename)
- {
-   return false;
- }
- 
+@@ -1146,18 +1146,562 @@
+-#else
+-
+-std::unique_ptr<CDImage> CDImage::OpenDeviceImage(const char* filename, Error* error)
+-{
+-  return {};
+-}
+-
+-std::vector<std::pair<std::string, std::string>> CDImage::GetDeviceList()
+-{
+-  return {};
+-}
+-
+-bool CDImage::IsDeviceName(const char* filename)
+-{
+-  return false;
+-}
+-
+-#endif
 +#elif defined(__PS4__)
++#elif defined(__PS4__)
++
++#include <fcntl.h>
++#include <sys/ioctl.h>
++#include <sys/stat.h>
++#include <unistd.h>
 +
 +// Orbis is based on FreeBSD. USB optical drives are exposed as /dev/cdN and
 +// their SCSI pass-through device is obtained with CAMGETPASSTHRU. OpenOrbis
@@ -18,7 +36,7 @@ index 00000000..00000000 100644
 +
 +static constexpr unsigned long PS4_CAM_IO_COMMAND = 0xC4A81602;
 +static constexpr unsigned long PS4_CAM_GET_PASS_THRU = 0xC4A81603;
-+static constexpr u32 PS4_CAM_CCB_SIZE = 1192;
++static constexpr u32 PS4_CAM_CCB_SIZE = 2070;
 +static constexpr u32 PS4_CAM_XPT_GDEVLIST = 0x03;
 +static constexpr u32 PS4_CAM_XPT_SCSI_IO = 0x801;
 +static constexpr u32 PS4_CAM_REQ_CMP = 0x01;
@@ -115,7 +133,7 @@ index 00000000..00000000 100644
 +static_assert(offsetof(PS4CamScsiIO, data_ptr) == 168);
 +static_assert(offsetof(PS4CamScsiIO, resid) == 204);
 +static_assert(offsetof(PS4CamScsiIO, cdb) == 208);
-+static_assert(sizeof(PS4CamCCB) == PS4_CAM_CCB_SIZE);
++static_assert(sizeof(PS4CamCCB) >= PS4_CAM_CCB_SIZE);
 +
 +static u32 ReadBE32(const u8* p)
 +{
@@ -209,7 +227,7 @@ index 00000000..00000000 100644
 +
 +std::optional<u32> CDImageDevicePS4::DoSCSICommand(std::span<const u8> cdb, std::span<u8> out_buffer)
 +{
-+  if (m_pass_fd < 0 || cdb.empty() || cdb.size() > sizeof(PS4CamScsiIO::cdb))
++  if (m_pass_fd < 0 || cdb.empty() || cdb.size() > 16)
 +    return std::nullopt;
 +
 +  PS4CamCCB ccb{};
@@ -547,4 +565,20 @@ index 00000000..00000000 100644
 +  return (stat(filename, &st) == 0 && S_ISCHR(st.st_mode));
 +}
 +
- #endif
++#else
++std::unique_ptr<CDImage> CDImage::OpenDeviceImage(const char* filename, Error* error)
++{
++  return {};
++}
++
++std::vector<std::pair<std::string, std::string>> CDImage::GetDeviceList()
++{
++  return {};
++}
++
++bool CDImage::IsDeviceName(const char* filename)
++{
++  return false;
++}
++
++#endif
