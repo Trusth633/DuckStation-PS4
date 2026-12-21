@@ -458,7 +458,7 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +    // control.data, otherwise every data track is misidentified as audio.
 +    control.bits = static_cast<u8>(((adr_control & 0x0F) << 4) | (adr_control >> 4));
 +    Log_DevFmt("PS4 TOC track {}: raw ADR/CONTROL {:02X}, normalized control {:02X}, data {}",
-+               track_num, adr_control, control.bits, control.data);
++               track_num, adr_control, control.bits, static_cast<bool>(control.data));
 +    const TrackMode track_mode = control.data ? TrackMode::Mode2Raw : TrackMode::Audio;
 +
 +    // The first track's two-second pregap is represented in the same way as
