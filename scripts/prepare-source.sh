@@ -27,3 +27,11 @@ else
     git -C "$SRC" apply --whitespace=nowarn "$PATCH"
     echo "  DuckStation: PS4 patch applied"
 fi
+
+CD_PATCH="$HERE/../patches/duckstation-ps4-cd.patch"
+if git -C "$SRC" apply --reverse --check "$CD_PATCH" 2>/dev/null; then
+    echo "  DuckStation: PS4 physical CD patch already applied"
+else
+    git -C "$SRC" apply --whitespace=nowarn "$CD_PATCH"
+    echo "  DuckStation: PS4 physical CD patch applied"
+fi
