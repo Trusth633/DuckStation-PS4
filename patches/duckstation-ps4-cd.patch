@@ -317,8 +317,11 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +  ccb.csio.ccb_h.path_id = m_path_id;
 +  ccb.csio.ccb_h.target_id = m_target_id;
 +  ccb.csio.ccb_h.target_lun = m_target_lun;
-+  ccb.csio.ccb_h.retry_count = 1;
++  // Match the PS4 CAM command setup used by the validated Orbis reference:
++  // no CAM-level retries, with an explicit simple queue tag.
++  ccb.csio.ccb_h.retry_count = 0;
 +  ccb.csio.ccb_h.flags = (out_buffer.empty() ? PS4_CAM_DIR_NONE : PS4_CAM_DIR_IN) | PS4_CAM_DEV_QFRZDIS;
++  ccb.csio.tag_action = PS4_MSG_SIMPLE_Q_TAG;
 +  ccb.csio.ccb_h.timeout = 15000;
 +  ccb.csio.data_ptr = out_buffer.empty() ? nullptr : out_buffer.data();
 +  ccb.csio.dxfer_len = static_cast<u32>(out_buffer.size());
