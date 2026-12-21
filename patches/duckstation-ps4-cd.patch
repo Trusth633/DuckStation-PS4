@@ -221,7 +221,7 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +  LBA m_current_lba = ~static_cast<LBA>(0);
 +  SCSIReadMode m_scsi_read_mode = SCSIReadMode::None;
 +  bool m_has_valid_subcode = false;
-+  std::array<u8, CD_RAW_SECTOR_WITH_SUBCODE_SIZE> m_buffer{};
++  std::array<u8, CDImage::CD_RAW_SECTOR_WITH_SUBCODE_SIZE> m_buffer{};
 +};
 +
 +} // namespace
