@@ -628,7 +628,7 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 diff --git a/src/util/cd_image.cpp b/src/util/cd_image.cpp
 --- a/src/util/cd_image.cpp
 +++ b/src/util/cd_image.cpp
-@@ -117,7 +117,7 @@
+@@ -117,8 +117,8 @@
 -  if (allow_patches)
 +  if (allow_patches && !IsDeviceName(filename))
    {
