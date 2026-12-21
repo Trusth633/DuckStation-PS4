@@ -1,7 +1,7 @@
 diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 --- a/src/util/cd_image_device.cpp
 +++ b/src/util/cd_image_device.cpp
-@@ -1146,18 +1146,656 @@
+@@ -1146,18 +1146,688 @@
 -#else
 -
 -std::unique_ptr<CDImage> CDImage::OpenDeviceImage(const char* filename, Error* error)
@@ -193,34 +193,39 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +  if (cd_fd < 0 || !IsPS4CDDeviceName(cd_device))
 +    return -1;
 +
-+  // CAMGETPASSTHRU is issued on the opened peripheral (e.g. /dev/cd1).
-+  // Its returned CCB contains the pass device name/unit and CAM path tuple.
-+  PS4CamCCB ccb{};
-+  ccb.cgdl.ccb_h.func_code = PS4_CAM_XPT_GDEVLIST;
-+  if (ioctl(cd_fd, PS4_CAM_GET_PASS_THRU, &ccb) != 0)
++  // On Orbis, discover the pass peripheral through /dev/xpt0 first. Then
++  // query the opened pass device for the actual CAM path/target/LUN tuple.
++  const int xpt_fd = open("/dev/xpt0", O_RDWR);
++  if (xpt_fd < 0)
 +  {
-+    Log_ErrorFmt("CAMGETPASSTHRU failed for '{}': errno {}", cd_device, errno);
++    Log_ErrorFmt("Could not open /dev/xpt0 for CAM discovery: errno {}", errno);
 +    return -1;
 +  }
 +
-+  if (ccb.cgdl.status == PS4_CAM_GDEVLIST_ERROR || ccb.cgdl.periph_name[0] == '\0')
++  const u32 cd_unit = static_cast<u32>(std::strtoul(cd_device + 7, nullptr, 10));
++  PS4CamCCB ccb{};
++  ccb.cgdl.ccb_h.func_code = PS4_CAM_XPT_GDEVLIST;
++  std::memcpy(ccb.cgdl.periph_name, "cd", 3);
++  ccb.cgdl.unit_number = cd_unit;
++  if (ioctl(xpt_fd, PS4_CAM_GET_PASS_THRU, &ccb) != 0)
 +  {
-+    Log_ErrorFmt("CAMGETPASSTHRU returned no pass device for '{}': CAM status {}", cd_device,
-+                 ccb.cgdl.status);
++    const int saved_errno = errno;
++    close(xpt_fd);
++    errno = saved_errno;
++    Log_ErrorFmt("CAMGETPASSTHRU cd{} via /dev/xpt0 failed: errno {}", cd_unit, errno);
++    return -1;
++  }
++  close(xpt_fd);
++
++  if (ccb.cgdl.status == PS4_CAM_GDEVLIST_ERROR || ccb.cgdl.periph_name[0] == '\\0')
++  {
++    Log_ErrorFmt("CAMGETPASSTHRU found no pass device for '{}': CAM status {}",
++                 cd_device, ccb.cgdl.status);
 +    return -1;
 +  }
 +
 +  char path[48];
 +  std::snprintf(path, sizeof(path), "/dev/%.16s%u", ccb.cgdl.periph_name, ccb.cgdl.unit_number);
-+  if (path_out)
-+    *path_out = path;
-+  if (path_id)
-+    *path_id = ccb.cgdl.ccb_h.path_id;
-+  if (target_id)
-+    *target_id = ccb.cgdl.ccb_h.target_id;
-+  if (target_lun)
-+    *target_lun = ccb.cgdl.ccb_h.target_lun;
-+
 +  int fd = open(path, O_RDWR);
 +  if (fd < 0)
 +    fd = open(path, O_RDONLY);
@@ -229,6 +234,33 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +    Log_ErrorFmt("Could not open SCSI pass-through device '{}': errno {}", path, errno);
 +    return -1;
 +  }
++
++  ccb = {};
++  ccb.cgdl.ccb_h.func_code = PS4_CAM_XPT_GDEVLIST;
++  if (ioctl(fd, PS4_CAM_GET_PASS_THRU, &ccb) != 0)
++  {
++    const int saved_errno = errno;
++    close(fd);
++    errno = saved_errno;
++    Log_ErrorFmt("CAMGETPASSTHRU on '{}' failed: errno {}", path, errno);
++    return -1;
++  }
++  if (ccb.cgdl.status == PS4_CAM_GDEVLIST_ERROR)
++  {
++    Log_ErrorFmt("CAMGETPASSTHRU could not resolve CAM address for '{}': status {}", path,
++                 ccb.cgdl.status);
++    close(fd);
++    return -1;
++  }
++
++  if (path_out)
++    *path_out = path;
++  if (path_id)
++    *path_id = ccb.cgdl.ccb_h.path_id;
++  if (target_id)
++    *target_id = ccb.cgdl.ccb_h.target_id;
++  if (target_lun)
++    *target_lun = ccb.cgdl.ccb_h.target_lun;
 +  return fd;
 +}
 +} // namespace
