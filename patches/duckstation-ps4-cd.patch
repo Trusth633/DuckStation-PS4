@@ -1,7 +1,7 @@
 diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 --- a/src/util/cd_image_device.cpp
 +++ b/src/util/cd_image_device.cpp
-@@ -1146,18 +1146,617 @@
+@@ -1146,18 +1146,627 @@
 -#else
 -
 -std::unique_ptr<CDImage> CDImage::OpenDeviceImage(const char* filename, Error* error)
@@ -138,6 +138,17 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +
 +static_assert(sizeof(void*) == 8);
 +static_assert(sizeof(PS4CamHeader) == 160);
++static_assert(offsetof(PS4CamHeader, retry_count) == 0x40);
++static_assert(offsetof(PS4CamHeader, func_code) == 0x50);
++static_assert(offsetof(PS4CamHeader, status) == 0x54);
++static_assert(offsetof(PS4CamHeader, path_id) == 0x60);
++static_assert(offsetof(PS4CamHeader, target_id) == 0x64);
++static_assert(offsetof(PS4CamHeader, target_lun) == 0x68);
++static_assert(offsetof(PS4CamHeader, flags) == 0x6C);
++static_assert(offsetof(PS4CamHeader, timeout) == 0x90);
++static_assert(offsetof(PS4CamGetDevList, periph_name) == 0xA0);
++static_assert(offsetof(PS4CamGetDevList, unit_number) == 0xB0);
++static_assert(offsetof(PS4CamGetDevList, status) == 0xBC);
 +static_assert(offsetof(PS4CamScsiIO, data_ptr) == 0x0B0);
 +static_assert(offsetof(PS4CamScsiIO, dxfer_len) == 0x0B8);
 +static_assert(offsetof(PS4CamScsiIO, sense_data) == 0x0BC);
