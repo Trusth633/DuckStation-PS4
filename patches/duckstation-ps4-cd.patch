@@ -1,7 +1,7 @@
 diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 --- a/src/util/cd_image_device.cpp
 +++ b/src/util/cd_image_device.cpp
-@@ -1146,18 +1146,707 @@
+@@ -1146,18 +1146,679 @@
 -#else
 -
 -std::unique_ptr<CDImage> CDImage::OpenDeviceImage(const char* filename, Error* error)
@@ -569,10 +569,8 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +bool CDImageDevicePS4::DetermineReadMode(Error* error)
 +{
 +  const LBA track_1_lba = static_cast<LBA>(m_indices[m_tracks[0].first_index].file_offset);
-+  const LBA track_1_subq_lba = track_1_lba + FRAMES_PER_SECOND * 2;
-+  const bool check_subcode = ShouldTryReadingSubcode();
-+  // Probe ordinary user-data reads first. This distinguishes a general CAM
-+  // transport failure from a drive/bridge which rejects raw READ CD transfers.
++  // Keep the ordinary READ(10) probe as a transport diagnostic. The USB
++  // bridge can support 2048-byte reads while rejecting MMC READ CD requests.
 +  std::array<u8, 2048> read10_buffer{};
 +  u8 read10_cdb[10] = {0x28}; // READ(10), one 2048-byte user-data block
 +  read10_cdb[2] = Truncate8(static_cast<u32>(track_1_lba) >> 24);
@@ -586,55 +584,29 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +    read10_size.has_value() ? fmt::format("OK {} bytes", read10_size.value()) : m_last_scsi_error;
 +  Log_DevFmt("PS4 READ(10) diagnostic at LBA {}: {}", track_1_lba, read10_result);
 +
-+  std::optional<u32> transfer_size;
-+
-+  Log_DevPrint("PS4: trying SCSI READ CD with full subcode...");
-+  transfer_size = check_subcode ? DoSCSIRead(track_1_lba, SCSIReadMode::Full) : std::nullopt;
++  // Try the required 2352-byte sector first. Do not probe 2448-byte full
++  // subcode or 2364-byte SubQ transfers before raw data: some USB bridges
++  // wedge when they receive unsupported subchannel READ CD requests.
++  Log_DevPrint("PS4: trying 2352-byte SCSI READ CD without subchannel...");
++  const std::optional<u32> transfer_size = DoSCSIRead(track_1_lba, SCSIReadMode::Raw);
 +  if (transfer_size.has_value())
 +  {
 +    const bool valid = VerifySCSIReadData(std::span<u8>(m_buffer.data(), transfer_size.value()),
-+                                          SCSIReadMode::Full, track_1_subq_lba);
-+    Log_DevFmt("PS4 full-subcode verification: {} bytes, valid {}", transfer_size.value(), valid);
-+    if (valid)
-+    {
-+    m_scsi_read_mode = SCSIReadMode::Full;
-+    m_has_valid_subcode = true;
-+    return true;
-+    }
-+  }
-+
-+  Log_WarningPrint("PS4: full subcode read failed; trying SubQ only...");
-+  transfer_size = check_subcode ? DoSCSIRead(track_1_lba, SCSIReadMode::SubQOnly) : std::nullopt;
-+  if (transfer_size.has_value())
-+  {
-+    const bool valid = VerifySCSIReadData(std::span<u8>(m_buffer.data(), transfer_size.value()),
-+                                          SCSIReadMode::SubQOnly, track_1_subq_lba);
-+    Log_DevFmt("PS4 SubQ verification: {} bytes, valid {}", transfer_size.value(), valid);
-+    if (valid)
-+    {
-+    m_scsi_read_mode = SCSIReadMode::SubQOnly;
-+    m_has_valid_subcode = true;
-+    return true;
-+    }
-+  }
-+
-+  Log_WarningPrint("PS4: subchannel read failed; trying 2352-byte READ CD...");
-+  transfer_size = DoSCSIRead(track_1_lba, SCSIReadMode::Raw);
-+  if (transfer_size.has_value())
-+  {
-+    const bool valid = VerifySCSIReadData(std::span<u8>(m_buffer.data(), transfer_size.value()),
-+                                          SCSIReadMode::Raw, track_1_subq_lba);
++                                          SCSIReadMode::Raw, track_1_lba);
 +    Log_DevFmt("PS4 raw-sector verification: {} bytes, valid {}", transfer_size.value(), valid);
 +    if (valid)
 +    {
-+    m_scsi_read_mode = SCSIReadMode::Raw;
-+    m_has_valid_subcode = false;
-+    Log_WarningPrint("PS4: using raw sectors without subchannel; copy-protected games may not work");
-+    return true;
++      m_scsi_read_mode = SCSIReadMode::Raw;
++      m_has_valid_subcode = false;
++      Log_WarningPrint("PS4: using raw sectors without subchannel; copy-protected games may not work");
++      return true;
 +    }
++
++    m_last_scsi_error = fmt::format("READ CD returned {} bytes but raw-sector verification failed",
++                                    transfer_size.value());
 +  }
 +
-+  Error::SetStringFmt(error, "PS4 SCSI READ CD failed. READ(10) diagnostic: {}. Last READ CD result: {}",
++  Error::SetStringFmt(error, "PS4 SCSI READ CD failed. READ(10) diagnostic: {}. Raw READ CD result: {}",
 +                      read10_result,
 +                      m_last_scsi_error.empty() ? "no SCSI status was returned" : m_last_scsi_error);
 +  return false;
