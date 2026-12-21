@@ -263,6 +263,7 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +
 +  int m_cd_fd = -1;
 +  int m_pass_fd = -1;
++  std::string m_last_scsi_error;
 +  u32 m_path_id = 0;
 +  u32 m_target_id = 0;
 +  u32 m_target_lun = 0;
@@ -296,7 +297,8 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +
 +  if (ioctl(m_pass_fd, PS4_CAM_IO_COMMAND, &ccb) != 0)
 +  {
-+    Log_ErrorFmt("CAMIOCOMMAND for SCSI opcode {:02X} failed: errno {}", cdb[0], errno);
++    m_last_scsi_error = fmt::format("CAMIOCOMMAND ioctl failed: errno {}", errno);
++    Log_ErrorFmt("SCSI opcode {:02X}: {}", cdb[0], m_last_scsi_error);
 +    return std::nullopt;
 +  }
 +
@@ -307,8 +309,9 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +      return 0;
 +    if (ccb.csio.resid > out_buffer.size())
 +    {
-+      Log_ErrorFmt("SCSI opcode {:02X} returned invalid residual {} for {} bytes",
-+                   cdb[0], ccb.csio.resid, out_buffer.size());
++      m_last_scsi_error = fmt::format("invalid residual {} for {} requested bytes",
++                                       ccb.csio.resid, out_buffer.size());
++      Log_ErrorFmt("SCSI opcode {:02X}: {}", cdb[0], m_last_scsi_error);
 +      return std::nullopt;
 +    }
 +
@@ -316,19 +319,25 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +    // the allocation length. Return the actual transfer size; callers which
 +    // require a complete sector validate the exact size themselves.
 +    const u32 transferred = static_cast<u32>(out_buffer.size()) - ccb.csio.resid;
++    m_last_scsi_error.clear();
 +    Log_DevFmt("SCSI opcode {:02X} completed: CAM status {:X}, SCSI status {:02X}, requested {}, transferred {}, residual {}",
 +               cdb[0], status, ccb.csio.scsi_status, out_buffer.size(), transferred, ccb.csio.resid);
 +    return transferred;
 +  }
 +
++  m_last_scsi_error = fmt::format("CAM status {:X}, SCSI status {:02X}, residual {}, sense residual {}, autosense valid {}",
++                                  status, ccb.csio.scsi_status, ccb.csio.resid, ccb.csio.sense_resid,
++                                  (status & PS4_CAM_AUTOSNS_VALID) != 0);
 +  if ((status & PS4_CAM_STATUS_MASK) == PS4_CAM_SCSI_STATUS_ERROR && (status & PS4_CAM_AUTOSNS_VALID))
 +  {
 +    const u32 sense_size = sizeof(ccb.csio.sense_data) -
 +                           std::min<u32>(ccb.csio.sense_resid, sizeof(ccb.csio.sense_data));
 +    if (sense_size >= 14)
 +    {
-+      Log_WarningFmt("SCSI opcode {:02X} sense: key {:X}, ASC {:02X}, ASCQ {:02X}",
-+                     cdb[0], ccb.csio.sense_data[2] & 0x0F, ccb.csio.sense_data[12], ccb.csio.sense_data[13]);
++      m_last_scsi_error += fmt::format("; sense key {:X}, ASC {:02X}, ASCQ {:02X}",
++                                        ccb.csio.sense_data[2] & 0x0F,
++                                        ccb.csio.sense_data[12], ccb.csio.sense_data[13]);
++      Log_WarningFmt("SCSI opcode {:02X}: {}", cdb[0], m_last_scsi_error);
 +    }
 +  }
 +  Log_ErrorFmt("SCSI opcode {:02X} failed: CAM status {:X}, SCSI status {:02X}, residual {}, sense residual {}, autosense valid {}",
@@ -574,7 +583,8 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +    }
 +  }
 +
-+  Error::SetString(error, "The PS4 optical drive could not return raw CD sectors using SCSI READ CD");
++  Error::SetStringFmt(error, "PS4 SCSI READ CD failed. Last result: {}",
++                      m_last_scsi_error.empty() ? "no SCSI status was returned" : m_last_scsi_error);
 +  return false;
 +}
 +
