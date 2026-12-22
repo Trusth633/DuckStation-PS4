@@ -2,73 +2,96 @@
 
 ## Goal
 
-Replace the desktop-oriented first-launch experience with a controller-friendly PS4 launcher focused on physical PlayStation discs. Keep the emulator core and the proven physical-CD reading path unchanged.
+Replace the generic DuckStation landing menu with a polished, controller-first PS4 launcher focused on the physical PS1 disc currently in the optical drive. Preserve the emulator core and the proven physical-CD implementation.
 
-## Startup screen and DawnStation-inspired navigation
+## Visual direction: DawnStation-inspired
 
-- Open directly into a full-screen, controller-friendly home screen. The first screen must be the physical-disc page, not the library or the generic DuckStation landing menu.
-- Use DawnStation as a UX reference for a polished console frontend: clear top-level tabs, large artwork, readable game details, simple controller navigation, and settings grouped into understandable sections. Do not copy its branding or assets.
-- Top-level navigation should be simple: DISC (default/startup tab), LIBRARY, SAVES, and SYSTEM. Keep the existing emulator functionality reachable from these sections.
-- The DISC page is dedicated to the optical drive currently containing a disc. Show the game's cover prominently, the actual disc image when a reliable local match exists, title, serial, region, and drive/media status.
-- Place one visually dominant PLAY action and a secondary GAME SETTINGS action directly beside/below the current game's artwork. PLAY must boot the exact detected `/dev/cdN` path; it must not start a library copy or create an image file.
-- If no disc is present, show a clear NO DISC INSERTED state, a short hint, and a disabled PLAY action. If a disc is present but its identity is unknown, show a generic PS1 cover/disc graphic and any reliable metadata; never guess artwork from a partial title or serial.
-- On initial startup, scan the optical drive before the first home-screen frame is presented where practical; show a short detecting state if identification is still in progress.
-- When the user changes the physical disc while the launcher is idle, automatically detect the change and refresh title, serial, region, cover, disc art, and PLAY availability without requiring an app restart or manual library refresh. Provide a manual Refresh action as a fallback.
-- Do not poll or reopen the optical drive while a game is running. On returning to the launcher after game shutdown, immediately rescan the drive. This avoids interfering with active CD reads.
+Use DawnStation as a UX reference for a modern console frontend: clear top-level tabs, large artwork, readable game details, simple controller navigation, and settings grouped into understandable sections. Do not copy its branding or assets.
+
+Top-level navigation:
+- DISC — default tab and first screen at every cold launch.
+- LIBRARY — installed game files, with the existing grid/list/carousel views.
+- SAVES — save states and memory-card access.
+- SYSTEM — global settings, controller settings, interface settings, and exit.
+
+The DISC page is not the library. It represents the actual disc currently inserted in the physical drive.
+
+## DISC home screen
+
+- At startup, identify the disc in the optical drive before presenting the finished home screen where practical. Show a short "Detecting disc..." state while identification is running.
+- When a disc is recognized, show its title, serial, region, prominent box cover, and a separate disc image if a reliable local image exists.
+- Show the optical drive/media status clearly.
+- Provide one prominent PLAY action and a secondary GAME SETTINGS action.
+- PLAY must boot the exact detected `/dev/cdN` device path. It must not launch a library copy, create an ISO/BIN/CHD, or preload the entire disc.
+- If no disc is inserted, show "NO DISC INSERTED", a short connection hint, and a disabled PLAY action.
+- If a disc is readable but not identified, show generic PS1 cover/disc artwork and only reliable metadata. Never guess artwork from a partial title or serial.
+- A manual REFRESH action must always be available as a fallback.
+
+## Automatic disc-change detection
+
+- While the launcher is idle, automatically detect when the user removes or replaces the physical disc and refresh the title, serial, region, cover, disc art, media status, and PLAY availability without restarting the application.
+- Use throttled polling, not a check on every rendered frame. Initial target interval: 2–3 seconds, subject to PS4 performance and drive stability testing.
+- Compare a stable identity (device path plus resolved serial/hash and, where needed, TOC-derived information) before updating the screen. Do not reload artwork if the disc identity has not changed.
+- Do not poll or reopen the optical drive during active gameplay. When a game shuts down and the launcher returns, force a fresh scan immediately.
+- If polling proves unreliable on the PS4 hardware, retain manual REFRESH and clearly report the limitation rather than risking the working CD path.
 
 ## Game settings
 
 Keep the first-level options small and controller-friendly:
 - Per-game graphics/emulation settings.
 - Controller profile.
-- Memory card options.
-- Return to the home screen.
+- Memory-card options.
+- Return to the DISC page.
 
-Advanced/global settings remain accessible separately rather than cluttering the main screen.
+Advanced/global settings remain under SYSTEM rather than cluttering the disc screen.
 
-## Disc handling
+## Disc identification and artwork
 
-- Reuse the existing PS4 optical-drive implementation and the existing CDImage::GetDeviceList() / device boot path.
-- Do not introduce a second low-level CD reader or change the proven CD I/O implementation as part of the UI work.
-- Refresh the displayed disc state when the app starts and when the user requests a rescan.
-- Hot-plug/automatic media-change detection must only be added if the PS4 platform exposes a reliable notification or polling mechanism; otherwise provide a clear manual Refresh Disc action.
-- Do not preload the entire disc just to populate the home screen.
-- Launch the game only after the user activates PLAY.
+- Reuse `GameList::PopulateEntryFromPath(device_path, &entry)`. The existing implementation delegates to `GetDiscListEntry()`, opens the supplied path with `CDImage::Open()`, reads game details through `System::GetGameDetailsFromImage()`, and resolves the game database entry. Validate this exact path on PS4 before relying on it in the UI.
+- `CDImage::GetDeviceList()` only enumerates device nodes such as `/dev/cd0`; it does not prove that a disc is inserted.
+- The PS4 CD patch's `CDImageDevicePS4::Open()` issues TEST UNIT READY, reads the TOC, and determines the read mode. It does not preload the whole disc. Metadata identification then reads the sectors needed by the existing game-details function.
+- Reuse `GameList::GetCoverImagePathForEntry()` for box art. Existing cover lookup checks serial-based assets first in the configured covers directory, then title-based assets.
+- Add a separate optional local disc-art lookup by exact game serial, with generic disc artwork as fallback. Document the directory and accepted formats when implementing it.
+- Do not require internet access on the console. Missing artwork must never block detection or launching.
 
-## Artwork and game identity
+## Confirmed repository architecture
 
-- Reuse the existing `GameList::Entry` metadata path for a device: `GameList::PopulateEntryFromPath(device_path, &entry)` calls the existing disc parser, reads game details, and resolves the game database entry without adding the device to the scanned library.
-- Reuse `GameList::GetCoverImagePathForEntry()` for box art. Existing cover lookup checks serial-based assets first (in the configured covers directory), then title-based assets. Do not invent a separate cover database.
-- Add a separate optional local disc-art lookup by exact game serial, with a generic disc image fallback. Keep the naming deterministic and document the folder/accepted formats when implementation is added.
-- Use the exact resolved serial/hash as the artwork key; never match artwork by fuzzy/partial title.
-- Do not require internet access on the console. Missing artwork must never block disc detection or launching.
+- The PS4 build uses `duckstation-nogui` and the core `FullscreenUI`; the Qt frontend is not the PS4 UI integration point.
+- `NoGUIHost::CPUThreadEntryPoint()` initializes `FullscreenUI`. While idle, `CPUThreadMainLoop()` pumps UI events and renders frames.
+- `FullscreenUI::Initialize()` currently selects `MainWindowType::Landing` when no game is running. `DrawLandingWindow()` currently shows the generic Game List / Start Game / Settings / Exit menu. This is the startup screen to replace with the DISC page.
+- `FullscreenUI::Render()` dispatches the landing screen. `FullscreenUI::OnSystemDestroyed()` returns to it after a game closes, making it the natural point to force a new disc scan.
+- The PS4 patch already extends the library screen with a controller-driven Game Carousel and cover rendering. Reuse its UI and artwork-cache patterns, but keep the physical-disc page separate from the library.
+- `FullscreenUI::DoStartDisc(std::string path)` already boots the exact path using `System::BootSystem()`. The new PLAY action should reuse this flow with the detected `/dev/cdN` path.
+- `GameList::PopulateEntryFromPath()` is public and can populate a temporary entry from the device path without adding the optical device to the scanned game library.
+
+## Implementation targets
+
+- `src/core/fullscreen_ui.cpp`: make DISC the default landing page; implement its artwork, metadata, state display, navigation, PLAY, GAME SETTINGS, and REFRESH actions; add throttled idle-only media detection.
+- `src/core/fullscreen_ui.h`: add declarations only if required by the implementation.
+- `src/core/game_list.cpp/.h`: prefer existing metadata and cover helpers; avoid changes unless a narrowly scoped helper is required.
+- `patches/duckstation-ps4.patch`: keep UI changes as a narrow, reviewable diff against the pinned upstream source.
+- `patches/duckstation-ps4-cd.patch`: do not modify.
 
 ## Safety and compatibility
 
 - Build #37 remains the known-good reference and must not be modified.
-- All UI work happens on feature/ps4-ui-v1.0.1, branched from the exact Build #37 commit.
-- Preserve `patches/duckstation-ps4-cd.patch` byte-for-byte; it is a separate patch and contains the proven PS4 CAM/SCSI optical-drive implementation.
+- All UI work happens on `feature/ps4-ui-v1.0.1`, branched from the exact Build #37 commit.
+- Preserve `patches/duckstation-ps4-cd.patch` byte-for-byte. It contains the proven PS4 CAM/SCSI optical-drive implementation.
 - Avoid unrelated core, storage, memory, or optical-drive changes.
 - Do not publish a release or replace the backup while the UI is experimental.
 - Each future version increments the patch component: v1.0.1, v1.0.2, v1.0.3, etc.
-- A build is not considered ready until source review, clean build, package inspection, and PS4 testing have passed.
-
-## Initial implementation targets
-
-- src/duckstation-qt/mainwindow.cpp / .h: startup navigation and launcher integration.
-- A dedicated PS4 home-screen widget: disc status, title, cover/disc art, Play, Game Settings, Refresh Disc.
-- Existing GameList / GameDatabase facilities: metadata and serial lookup.
-- Existing CDImage::GetDeviceList() and getDeviceDiscPath() path: optical device selection and launch.
+- A build is not ready until source review, clean build, package inspection, and PS4 testing have passed. Do not describe a build as tested unless those checks actually happened.
 
 ## Acceptance checklist
 
-- [ ] App opens directly to the DISC tab, with the current optical-disc game as the first thing shown.
-- [ ] A physical disc is detected without copying or preloading it to an image file.
-- [ ] Changing the disc while idle automatically updates the displayed game and artwork without restarting the app.
-- [ ] Returning from a game to the launcher triggers a fresh disc scan.
-- [ ] Title/serial are displayed correctly when identifiable.
-- [ ] Artwork matches the identified game; otherwise generic artwork is shown.
-- [ ] Play boots directly from the physical disc.
+- [ ] App opens directly to DISC, showing the actual optical-disc game first.
+- [ ] A physical disc is identified without copying it or preloading the entire disc.
+- [ ] Replacing the disc while idle automatically updates the displayed game and artwork without restarting the app.
+- [ ] Returning from gameplay to the launcher triggers an immediate rescan.
+- [ ] Title, serial, and region are correct when identifiable.
+- [ ] Artwork matches the exact game; otherwise generic artwork is shown.
+- [ ] PLAY boots directly from the physical disc.
 - [ ] No-disc and unreadable-disc states are clear and recoverable.
 - [ ] Game settings open and return without losing disc state.
-- [ ] Existing CD functionality from Build #37 remains unchanged.
+- [ ] LIBRARY, SAVES, and SYSTEM remain accessible by controller.
+- [ ] The physical-CD patch is byte-for-byte unchanged and Build #37 remains intact.
