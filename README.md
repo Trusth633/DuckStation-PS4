@@ -27,8 +27,7 @@ packages.
 
 ## Download
 
-Open the **Releases** page on the right of this page and download **`GreyStation-v1.0.1.pkg`**. Copy it to a USB drive
-(exFAT) and install it with GoldHEN's **Package Installer**.
+No public GreyStation v1.0.1 release is available yet. Until the first tested release is published, use the latest successful package artifact in the repository's **Actions** tab. Copy the `.pkg` to a USB drive (exFAT) and install it with GoldHEN's **Package Installer**.
 
 ## Setting up the console
 
@@ -75,7 +74,7 @@ Password = your password
 GitHub builds the package for you. Nothing is installed on your PC.
 
 1. Open the **Actions** tab of this repository.
-2. Pick **Build PS4 package** on the left, then **Run workflow > Run workflow**.
+2. Pick **Build GreyStation package** on the left, then **Run workflow > Run workflow**.
 3. Wait for the green check mark. The first build takes 2 to 3 hours, because it also builds the PS4 toolchain.
    Later builds reuse the toolchain and are much faster.
 4. Open the finished run and download **GreyStation-PS4-build-...** under **Artifacts**. It's a ZIP with the `.pkg` inside.
@@ -104,8 +103,8 @@ The build runs inside Ubuntu on Windows (WSL 2). Windows 10 (2004 or newer) or W
    ```bash
    sudo apt update && sudo apt install -y unzip
    cd ~
-   unzip -o GreyStation-PS4-main.zip
-   rm -rf greystation-ps4 && mv GreyStation-PS4-main greystation-ps4
+   unzip -o DuckStation-PS4-main.zip
+   rm -rf greystation-ps4 && mv DuckStation-PS4-main greystation-ps4
    cd greystation-ps4
    chmod +x setup-everything.sh
    ./setup-everything.sh

@@ -1,0 +1,21 @@
+name: Validate GreyStation patch stack
+
+on:
+  push:
+    branches:
+      - "fix/greystation-build-audit"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Get GreyStation source
+        uses: actions/checkout@v4
+
+      - name: Validate patch application and build scripts
+        run: bash scripts/validate-patch-stack.sh
