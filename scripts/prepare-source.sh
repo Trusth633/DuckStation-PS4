@@ -8,6 +8,7 @@ BRANCH="switch-port"
 COMMIT="a7feccf54eadf6a54bebbf90ff1b4f327716c9ec"
 PATCH="$HERE/../patches/duckstation-ps4.patch"
 CD_PATCH="$HERE/../patches/duckstation-ps4-cd.patch"
+MEDIA_PATCH="$HERE/../patches/duckstation-greystation-media-detect.patch"
 BRAND_PATCH="$HERE/../patches/duckstation-greystation-branding.patch"
 UI_PATCH="$HERE/../patches/duckstation-greystation-disc-home.patch"
 
@@ -27,6 +28,7 @@ fi
 # tree from the pinned upstream commit so patches are never layered incorrectly.
 if git -C "$SRC" apply --reverse --check "$PATCH" 2>/dev/null &&
    git -C "$SRC" apply --reverse --check "$CD_PATCH" 2>/dev/null &&
+   git -C "$SRC" apply --reverse --check "$MEDIA_PATCH" 2>/dev/null &&
    git -C "$SRC" apply --reverse --check "$BRAND_PATCH" 2>/dev/null &&
    git -C "$SRC" apply --reverse --check "$UI_PATCH" 2>/dev/null; then
     echo "  GreyStation: PS4, physical CD, branding, and launcher patches already applied"
@@ -37,6 +39,8 @@ else
     echo "  GreyStation: PS4 patch applied"
     git -C "$SRC" apply --whitespace=nowarn "$CD_PATCH"
     echo "  GreyStation: PS4 physical CD patch applied"
+    git -C "$SRC" apply --whitespace=nowarn "$MEDIA_PATCH"
+    echo "  GreyStation: lightweight media detection patch applied"
     git -C "$SRC" apply --whitespace=nowarn "$BRAND_PATCH"
     echo "  GreyStation: product branding patch applied"
     git -C "$SRC" apply --whitespace=nowarn "$UI_PATCH"
