@@ -35,7 +35,7 @@ jobs:
           path: ~/dk64-build
           key: ps4-toolchain-${{ hashFiles('toolchain/**', 'port/**', 'patches/mesa-ps4.patch', 'scripts/build-mesa.sh', 'scripts/build-deps.sh', 'cmake/ps4-deps.cmake') }}
 
-      - name: Build DuckStation for PS4
+      - name: Build GreyStation for PS4
         env:
           PKG_OUT: ${{ github.workspace }}/out
         run: |
@@ -44,7 +44,7 @@ jobs:
           ./setup-everything.sh
           PKG="$(find out -maxdepth 1 -type f -name '*.pkg' -print -quit)"
           test -n "$PKG"
-          mv "$PKG" "out/DuckStation-v00.05-build-${GITHUB_RUN_NUMBER}-CAM-ABI.pkg"
+          mv "$PKG" "out/GreyStation-v00.05-build-${GITHUB_RUN_NUMBER}-CAM-ABI.pkg"
 
       - name: Keep the build logs
         if: always()
@@ -57,7 +57,7 @@ jobs:
       - name: Keep the package
         uses: actions/upload-artifact@v4
         with:
-          name: DuckStation-PS4-build-${{ github.run_number }}-CAM-ABI
+          name: GreyStation-PS4-build-${{ github.run_number }}-CAM-ABI
           path: out/*.pkg
           if-no-files-found: error
 
@@ -66,7 +66,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.version != '' && format('v{0}', inputs.version) || github.ref_name }}
-          name: DuckStation for PS4 ${{ inputs.version != '' && format('v{0}', inputs.version) || github.ref_name }}
+          name: GreyStation for PS4 ${{ inputs.version != '' && format('v{0}', inputs.version) || github.ref_name }}
           target_commitish: ${{ github.sha }}
           files: out/*.pkg
           generate_release_notes: true
