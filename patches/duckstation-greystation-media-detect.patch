@@ -52,18 +52,48 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +}
 +
  std::optional<u32> CDImageDevicePS4::DoSCSIRead(LBA lba, SCSIReadMode read_mode)
-@@ -1793,4 +1818,9 @@
-   return ret;
- }
- 
+@@ -1793,12 +1818,17 @@
+ std::vector<std::pair<std::string, std::string>> CDImage::GetDeviceList()
+ {
+   std::vector<std::pair<std::string, std::string>> ret;
++  for (u32 i = 0; i < 8; i++)
++  {
++    const std::string path = fmt::format("/dev/cd{}", i);
++    struct stat st {};
++    if (stat(path.c_str(), &st) == 0 && S_ISCHR(st.st_mode))
++      ret.emplace_back(path, path);
++  }
++  return ret;
++}
++
 +bool CDImage::IsDeviceReady(const char* filename)
 +{
 +  return CDImageDevicePS4::IsMediaReady(filename);
 +}
 +
+@@ -1814,17 +1844,22 @@
+ #else
+ std::unique_ptr<CDImage> CDImage::OpenDeviceImage(const char* filename, Error* error)
+ {
+   return {};
+ }
+ 
+ std::vector<std::pair<std::string, std::string>> CDImage::GetDeviceList()
+ {
+   return {};
+ }
+ 
  bool CDImage::IsDeviceName(const char* filename)
-@@ -1825,6 +1855,11 @@
- bool CDImage::IsDeviceName(const char* filename)
+ {
+   return false;
+ }
+ 
++bool CDImage::IsDeviceReady(const char* filename)
++{
++  return false;
++}
++
+ #endif bool CDImage::IsDeviceName(const char* filename)
  {
    return false;
  }
