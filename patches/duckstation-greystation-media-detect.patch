@@ -40,7 +40,7 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +  if (asc)
 +    *asc = 0;
    if (m_pass_fd < 0 || cdb.empty() || cdb.size() > 16)
-@@@ -1447,3 +1456,3 @@@
+@@ -1447,3 +1456,3 @@
    ccb.csio.tag_action = PS4_MSG_SIMPLE_Q_TAG;
 -  ccb.csio.ccb_h.timeout = 15000;
 +  ccb.csio.ccb_h.timeout = timeout_ms;
