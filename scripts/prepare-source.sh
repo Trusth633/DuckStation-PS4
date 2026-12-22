@@ -9,9 +9,7 @@ BRANCH="switch-port"
 COMMIT="a7feccf54eadf6a54bebbf90ff1b4f327716c9ec"
 PATCH="$HERE/../patches/duckstation-ps4.patch"
 CD_PATCH="$HERE/../patches/duckstation-ps4-cd.patch"
-MEDIA_PATCH="$HERE/../patches/duckstation-greystation-media-detect.patch"
 BRAND_PATCH="$HERE/../patches/duckstation-greystation-branding.patch"
-UI_PATCH="$HERE/../patches/duckstation-greystation-disc-home.patch"
 
 mkdir -p "$PSB/src"
 if [ ! -d "$SRC/.git" ]; then
@@ -32,11 +30,7 @@ git -C "$SRC" apply --whitespace=nowarn "$PATCH"
 echo "  GreyStation: PS4 patch applied"
 git -C "$SRC" apply --whitespace=nowarn "$CD_PATCH"
 echo "  GreyStation: PS4 physical CD patch applied"
-(cd "$SRC" && patch --silent -p1 < "$MEDIA_PATCH")
-echo "  GreyStation: lightweight media detection patch applied"
 git -C "$SRC" apply --unidiff-zero --whitespace=nowarn "$BRAND_PATCH"
 echo "  GreyStation: product branding patch applied"
-(cd "$SRC" && patch --silent -p1 < "$UI_PATCH")
-echo "  GreyStation: disc-first launcher patch applied"
 
 git -C "$SRC" diff --check
