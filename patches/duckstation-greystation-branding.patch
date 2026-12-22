@@ -1,58 +1,137 @@
 diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 --- a/src/core/fullscreen_ui.cpp
 +++ b/src/core/fullscreen_ui.cpp
-@@ -1313,1 +1313,1 @@
+@@ -1310,7 +1310,7 @@
+       dl->AddImage(s_app_icon_texture.get(), logo_pos, logo_pos + logo_size);
+       dl->AddText(heading_font, heading_font->FontSize,
+                   ImVec2(logo_pos.x + logo_size.x + LayoutScale(LAYOUT_MENU_BUTTON_X_PADDING), logo_pos.y),
 -                  ImGui::GetColorU32(ImGuiCol_Text), "DuckStation");
+     }
+ 
+     // draw time
 +                  ImGui::GetColorU32(ImGuiCol_Text), "GreyStation");
-@@ -1522,1 +1522,1 @@
+@@ -1519,7 +1519,7 @@
+       QueueResetFocus();
+     }
+ 
 -    if (HorizontalMenuItem(GetCachedTexture("fullscreenui/exit.png"), FSUI_CSTR("Exit DuckStation"),
+                            FSUI_CSTR("Completely exits the application, returning you to your desktop.")))
+     {
+       DoRequestExit();
 +    if (HorizontalMenuItem(GetCachedTexture("fullscreenui/exit.png"), FSUI_CSTR("Exit GreyStation"),
-@@ -4371,1 +4371,1 @@
+@@ -4368,7 +4368,7 @@
+     &Settings::GetDisplayScalingName, &Settings::GetDisplayScalingDisplayName, DisplayScalingMode::Count);
+ 
+   DrawEnumSetting(bsi, FSUI_CSTR("Screenshot Size"),
 -                  FSUI_CSTR("Determines the size of screenshots created by DuckStation."), "Display", "ScreenshotMode",
+                   Settings::DEFAULT_DISPLAY_SCREENSHOT_MODE, &Settings::ParseDisplayScreenshotMode,
+                   &Settings::GetDisplayScreenshotModeName, &Settings::GetDisplayScreenshotModeDisplayName,
+                   DisplayScreenshotMode::Count);
 +                  FSUI_CSTR("Determines the size of screenshots created by GreyStation."), "Display", "ScreenshotMode",
-@@ -4920,1 +4920,1 @@
+@@ -4917,7 +4917,7 @@
+ 
+   MenuHeading(FSUI_CSTR("Settings"));
+   DrawToggleSetting(bsi, FSUI_ICONSTR(ICON_FA_TROPHY, "Enable Achievements"),
 -                    FSUI_CSTR("When enabled and logged in, DuckStation will scan for achievements on startup."),
+                     "Cheevos", "Enabled", false);
+ 
+   const bool enabled = bsi->GetBoolValue("Cheevos", "Enabled", false);
 +                    FSUI_CSTR("When enabled and logged in, GreyStation will scan for achievements on startup."),
-@@ -4953,1 +4953,1 @@
+@@ -4950,12 +4950,12 @@
+                     FSUI_CSTR("When enabled, each session will behave as if no achievements have been unlocked."),
+                     "Cheevos", "EncoreMode", false, enabled);
+   DrawToggleSetting(bsi, FSUI_ICONSTR(ICON_FA_STETHOSCOPE, "Spectator Mode"),
 -                    FSUI_CSTR("When enabled, DuckStation will assume all achievements are locked and not send any "
-+                    FSUI_CSTR("When enabled, GreyStation will assume all achievements are locked and not send any "
-@@ -4958,1 +4958,1 @@
+                               "unlock notifications to the server."),
+                     "Cheevos", "SpectatorMode", false, enabled);
+   DrawToggleSetting(
+     bsi, FSUI_ICONSTR(ICON_FA_MEDAL, "Test Unofficial Achievements"),
 -    FSUI_CSTR("When enabled, DuckStation will list achievements from unofficial sets. These achievements are not "
+               "tracked by RetroAchievements."),
+     "Cheevos", "UnofficialTestMode", false, enabled);
+ 
++                    FSUI_CSTR("When enabled, GreyStation will assume all achievements are locked and not send any "
 +    FSUI_CSTR("When enabled, GreyStation will list achievements from unofficial sets. These achievements are not "
-@@ -6860,1 +6860,1 @@
+@@ -6857,17 +6857,17 @@
+ {
+   ImGui::SetNextWindowSize(LayoutScale(1000.0f, 540.0f));
+   ImGui::SetNextWindowPos(ImGui::GetIO().DisplaySize * 0.5f, ImGuiCond_Always, ImVec2(0.5f, 0.5f));
 -  ImGui::OpenPopup(FSUI_CSTR("About DuckStation"));
-+  ImGui::OpenPopup(FSUI_CSTR("About GreyStation"));
-@@ -6866,1 +6866,1 @@
+ 
+   ImGui::PushFont(g_large_font);
+   ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, LayoutScale(10.0f));
+   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, LayoutScale(30.0f, 30.0f));
+ 
 -  if (ImGui::BeginPopupModal(FSUI_CSTR("About DuckStation"), &s_about_window_open,
-+  if (ImGui::BeginPopupModal(FSUI_CSTR("About GreyStation"), &s_about_window_open,
-@@ -6870,1 +6870,1 @@
+                              ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize))
+   {
+     ImGui::TextWrapped("%s",
 -                       FSUI_CSTR("DuckStation is a free and open-source simulator/emulator of the Sony PlayStation(TM) "
+                                  "console, focusing on playability, speed, and long-term maintainability."));
+     ImGui::NewLine();
+     ImGui::TextWrapped("Version: %s", g_scm_tag_str);
++  ImGui::OpenPopup(FSUI_CSTR("About GreyStation"));
++  if (ImGui::BeginPopupModal(FSUI_CSTR("About GreyStation"), &s_about_window_open,
 +                       FSUI_CSTR("GreyStation is a free and open-source simulator/emulator of the Sony PlayStation(TM) "
-@@ -7059,1 +7059,1 @@
+@@ -7056,7 +7056,7 @@
+ TRANSLATE_NOOP("FullscreenUI", "9x (for 4K)");
+ TRANSLATE_NOOP("FullscreenUI", "A resume save state created at %s was found.\n\nDo you want to load this save and continue?");
+ TRANSLATE_NOOP("FullscreenUI", "About");
 -TRANSLATE_NOOP("FullscreenUI", "About DuckStation");
+ TRANSLATE_NOOP("FullscreenUI", "Account");
+ TRANSLATE_NOOP("FullscreenUI", "Achievement Notifications");
+ TRANSLATE_NOOP("FullscreenUI", "Achievements");
 +TRANSLATE_NOOP("FullscreenUI", "About GreyStation");
-@@ -7186,1 +7186,1 @@
+@@ -7183,7 +7183,7 @@
+ TRANSLATE_NOOP("FullscreenUI", "Determines the emulated hardware type.");
+ TRANSLATE_NOOP("FullscreenUI", "Determines the format that screenshots will be saved/compressed with.");
+ TRANSLATE_NOOP("FullscreenUI", "Determines the position on the screen when black borders must be added.");
 -TRANSLATE_NOOP("FullscreenUI", "Determines the size of screenshots created by DuckStation.");
+ TRANSLATE_NOOP("FullscreenUI", "Determines whether a prompt will be displayed to confirm shutting down the emulator/game when the hotkey is pressed.");
+ TRANSLATE_NOOP("FullscreenUI", "Determines which algorithm is used to convert interlaced frames to progressive for display on your system.");
+ TRANSLATE_NOOP("FullscreenUI", "Device Settings");
 +TRANSLATE_NOOP("FullscreenUI", "Determines the size of screenshots created by GreyStation.");
-@@ -7208,1 +7208,1 @@
+@@ -7205,7 +7205,7 @@
+ TRANSLATE_NOOP("FullscreenUI", "Downsampling");
+ TRANSLATE_NOOP("FullscreenUI", "Downsampling Display Scale");
+ TRANSLATE_NOOP("FullscreenUI", "Duck icon by icons8 (https://icons8.com/icon/74847/platforms.undefined.short-title)");
 -TRANSLATE_NOOP("FullscreenUI", "DuckStation is a free and open-source simulator/emulator of the Sony PlayStation(TM) console, focusing on playability, speed, and long-term maintainability.");
+ TRANSLATE_NOOP("FullscreenUI", "Dump Replaceable VRAM Writes");
+ TRANSLATE_NOOP("FullscreenUI", "Emulation Settings");
+ TRANSLATE_NOOP("FullscreenUI", "Emulation Speed");
 +TRANSLATE_NOOP("FullscreenUI", "GreyStation is a free and open-source simulator/emulator of the Sony PlayStation(TM) console, focusing on playability, speed, and long-term maintainability.");
-@@ -7245,1 +7245,1 @@
+@@ -7242,7 +7242,7 @@
+ TRANSLATE_NOOP("FullscreenUI", "Execution Mode");
+ TRANSLATE_NOOP("FullscreenUI", "Exit");
+ TRANSLATE_NOOP("FullscreenUI", "Exit And Save State");
 -TRANSLATE_NOOP("FullscreenUI", "Exit DuckStation");
+ TRANSLATE_NOOP("FullscreenUI", "Exit Without Saving");
+ TRANSLATE_NOOP("FullscreenUI", "Exits Big Picture mode, returning to the desktop interface.");
+ TRANSLATE_NOOP("FullscreenUI", "Failed to copy text to clipboard.");
 +TRANSLATE_NOOP("FullscreenUI", "Exit GreyStation");
-@@ -7620,1 +7620,1 @@
+@@ -7617,9 +7617,9 @@
+ TRANSLATE_NOOP("FullscreenUI", "Uses screen positions to resolve PGXP data. May improve visuals in some games.");
+ TRANSLATE_NOOP("FullscreenUI", "Value: {} | Default: {} | Minimum: {} | Maximum: {}");
+ TRANSLATE_NOOP("FullscreenUI", "Vertical Sync (VSync)");
 -TRANSLATE_NOOP("FullscreenUI", "When enabled and logged in, DuckStation will scan for achievements on startup.");
-+TRANSLATE_NOOP("FullscreenUI", "When enabled and logged in, GreyStation will scan for achievements on startup.");
-@@ -7621,1 +7621,1 @@
 -TRANSLATE_NOOP("FullscreenUI", "When enabled, DuckStation will assume all achievements are locked and not send any unlock notifications to the server.");
-+TRANSLATE_NOOP("FullscreenUI", "When enabled, GreyStation will assume all achievements are locked and not send any unlock notifications to the server.");
-@@ -7622,1 +7622,1 @@
 -TRANSLATE_NOOP("FullscreenUI", "When enabled, DuckStation will list achievements from unofficial sets. These achievements are not tracked by RetroAchievements.");
+ TRANSLATE_NOOP("FullscreenUI", "When enabled, each session will behave as if no achievements have been unlocked.");
+ TRANSLATE_NOOP("FullscreenUI", "When enabled, memory cards and controllers will be overwritten when save states are loaded.");
+ TRANSLATE_NOOP("FullscreenUI", "When enabled, per-game settings will be applied, and incompatible enhancements will be disabled.");
++TRANSLATE_NOOP("FullscreenUI", "When enabled and logged in, GreyStation will scan for achievements on startup.");
++TRANSLATE_NOOP("FullscreenUI", "When enabled, GreyStation will assume all achievements are locked and not send any unlock notifications to the server.");
 +TRANSLATE_NOOP("FullscreenUI", "When enabled, GreyStation will list achievements from unofficial sets. These achievements are not tracked by RetroAchievements.");
 
 diff --git a/src/duckstation-nogui/ps4_nogui_platform.cpp b/src/duckstation-nogui/ps4_nogui_platform.cpp
 --- a/src/duckstation-nogui/ps4_nogui_platform.cpp
 +++ b/src/duckstation-nogui/ps4_nogui_platform.cpp
-@@ -30,1 +30,1 @@
+@@ -27,7 +27,7 @@
+   void ReportError(const std::string_view& title, const std::string_view& message) override
+   {
+     Log_ErrorFmt("{}: {}", title, message);
 -    std::string text = fmt::format("DuckStation: {}\n{}", title, message.substr(0, 400));
+     ps4_host_notify(text.c_str());
+   }
+ 
 +    std::string text = fmt::format("GreyStation: {}\n{}", title, message.substr(0, 400));
