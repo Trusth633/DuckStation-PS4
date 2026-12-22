@@ -21,7 +21,7 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 @@ -708,1 +719,2 @@
    SwitchToLanding();
 +  RefreshDiscHome();
-@@ -813,2 +825,3 @@
+@@ -815,2 +827,3 @@
    ImGuiFullscreen::BeginLayout();
 +  PollDiscHomeMedia();
  
