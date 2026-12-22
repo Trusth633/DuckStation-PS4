@@ -44,6 +44,9 @@ def make_icon():
     d.text((256, 209), "G", font=font(76), fill=(235, 242, 250), anchor="mm")
     d.text((256, 414), "GREYSTATION", font=font(39), fill=(245, 248, 252), anchor="mm", stroke_width=1, stroke_fill=(15, 20, 30))
     im.convert("RGB").save(os.path.join(out, "icon0.png"), quality=95)
+    resource_dir = os.path.join(os.path.dirname(out), "resources", "images")
+    os.makedirs(resource_dir, exist_ok=True)
+    im.convert("RGB").save(os.path.join(resource_dir, "greystation.png"), quality=95)
 
 def make_banner(path, subtitle=True):
     im = background(1920, 1080).convert("RGBA")
