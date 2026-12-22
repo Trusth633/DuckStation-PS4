@@ -25,7 +25,7 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 @@ -1448,1 +1450,1 @@
 -  ccb.csio.ccb_h.timeout = 15000;
 +  ccb.csio.ccb_h.timeout = timeout_ms;
-@@ -1666,2 +1668,22 @@
+@@ -1666,4 +1691,26 @@
    return Seek(1, Position{0, 0, 0});
  }
  
@@ -52,7 +52,7 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +}
 +
  std::optional<u32> CDImageDevicePS4::DoSCSIRead(LBA lba, SCSIReadMode read_mode)
-@@ -1793,4 +1815,9 @@
+@@ -1793,4 +1818,9 @@
    return ret;
  }
  
@@ -62,7 +62,7 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +}
 +
  bool CDImage::IsDeviceName(const char* filename)
-@@ -1825,4 +1850,9 @@
+@@ -1825,6 +1855,11 @@
  bool CDImage::IsDeviceName(const char* filename)
  {
    return false;
