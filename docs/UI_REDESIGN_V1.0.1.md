@@ -31,6 +31,8 @@ The DISC page is not the library. It represents the actual disc currently insert
 
 - While the launcher is idle, automatically detect when the user removes or replaces the physical disc and refresh the title, serial, region, cover, disc art, media status, and PLAY availability without restarting the application.
 - Use throttled polling, not a check on every rendered frame. Initial target interval: 2–3 seconds, subject to PS4 performance and drive stability testing.
+- **Do not call `GameList::PopulateEntryFromPath()` on every polling tick.** The current PS4 `CDImageDevicePS4::Open()` path performs TEST UNIT READY, reads the TOC, selects a read mode, and probes sector-read support. Repeating that full open/identification path every 2–3 seconds would unnecessarily exercise the optical drive.
+- Split detection into two stages: (1) a lightweight media-presence/change probe that does not perform sector-read-mode discovery; (2) only after a change is detected, run the existing `PopulateEntryFromPath()` once to resolve title, serial, region, and artwork. If a safe lightweight probe cannot be implemented and reviewed without changing the proven CD patch, automatic polling must remain disabled in v1.0.1 and REFRESH/startup/return-from-game scans remain available.
 - Compare a stable identity (device path plus resolved serial/hash and, where needed, TOC-derived information) before updating the screen. Do not reload artwork if the disc identity has not changed.
 - Do not poll or reopen the optical drive during active gameplay. When a game shuts down and the launcher returns, force a fresh scan immediately.
 - If polling proves unreliable on the PS4 hardware, retain manual REFRESH and clearly report the limitation rather than risking the working CD path.
