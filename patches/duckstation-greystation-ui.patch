@@ -154,8 +154,8 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +
 +  if (IsGamepadInputSource())
 +  {
-+    SetFullscreenFooterText(std::array{std::make_pair(ICON_PF_BUTTON_L1, FSUI_VSTR("Previous category")),
-+                                       std::make_pair(ICON_PF_BUTTON_R1, FSUI_VSTR("Next category")),
++    SetFullscreenFooterText(std::array{std::make_pair("L1", FSUI_VSTR("Previous category")),
++                                       std::make_pair("R1", FSUI_VSTR("Next category")),
 +                                       std::make_pair(ConfirmKeyIcon(), FSUI_VSTR("Select")),
 +                                       std::make_pair(CancelKeyIcon(), FSUI_VSTR("Exit"))});
 +  }
