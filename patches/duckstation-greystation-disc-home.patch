@@ -1,9 +1,10 @@
 diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 --- a/src/core/fullscreen_ui.cpp
 +++ b/src/core/fullscreen_ui.cpp
-@@ -304,2 +304,9 @@
+@@ -304,2 +304,10 @@
  static void SwitchToLanding();
 +static void RefreshDiscHome(bool media_ready = false);
++static void PollDiscHomeMedia();
 +static std::optional<GameList::Entry> s_disc_home_entry;
 +static std::string s_disc_home_device_path;
 +static bool s_disc_home_drive_found = false;
@@ -11,16 +12,20 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +static bool s_disc_home_media_state_initialized = false;
 +static double s_disc_home_last_probe_time = 0.0;
  static ImGuiFullscreen::FileSelectorFilters GetDiscImageFilters();
-@@ -638,2 +645,5 @@
+@@ -638,2 +646,5 @@
    if (!System::IsValid())
 +  {
      SwitchToLanding();
 +    RefreshDiscHome();
 +  }
-@@ -708,1 +718,2 @@
+@@ -708,1 +719,2 @@
    SwitchToLanding();
 +  RefreshDiscHome();
-@@ -1362,72 +1373,169 @@
+@@ -813,2 +825,3 @@
+   ImGuiFullscreen::BeginLayout();
++  PollDiscHomeMedia();
+ 
+@@ -1362,72 +1375,173 @@
 -void FullscreenUI::DrawLandingWindow()
 -{
 -  ImVec2 menu_pos, menu_size;
@@ -120,7 +125,7 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +  s_cover_image_map.erase(s_disc_home_device_path);
 +}
 +
-+void FullscreenUI::DrawLandingWindow()
++static void PollDiscHomeMedia()
 +{
 +  if (!System::IsValid() && (ImGui::GetTime() - s_disc_home_last_probe_time) >= 1.0)
 +  {
@@ -152,6 +157,10 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +    }
 +  }
 +
++}
++
++void FullscreenUI::DrawLandingWindow()
++{
 +  ImVec2 menu_pos, menu_size;
 +  DrawLandingTemplate(&menu_pos, &menu_size);
 +
