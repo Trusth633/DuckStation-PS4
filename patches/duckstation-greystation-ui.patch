@@ -46,7 +46,7 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +    FullscreenUI::WaitForGreyStationDiscProbe();
      if (System::IsValid())
        return;
-@@ -1358,71 +1358,227 @@
+@@ -1358,71 +1358,245 @@
 -void FullscreenUI::DrawLandingWindow()
 -{
 -  ImVec2 menu_pos, menu_size;
@@ -247,50 +247,68 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +    {
 +      case 0:
 +      {
++        // DawnStation-inspired browser: overlapping cover/disc artwork on
++        // the left, concise game details and a vertical action list on right.
++        GPUTexture* const disc_art = s_fallback_disc_texture.get();
 +        if (s_greystation_disc_entry)
 +        {
-+          ImGui::BeginGroup();
-+          GPUTexture* const cover = GetGameListCover(s_greystation_disc_entry.get());
-+          ImGui::Image(cover, LayoutScale(ImVec2(156.0f, 218.0f)));
-+          ImGui::EndGroup();
-+          ImGui::SameLine(0.0f, LayoutScale(28.0f));
-+          ImGui::BeginGroup();
-+          ImGui::SetCursorPosY(LayoutScale(18.0f));
-+          ImGui::TextWrapped("%s", s_greystation_disc_entry->title.c_str());
-+          ImGui::Spacing();
-+          if (!s_greystation_disc_entry->serial.empty())
-+            ImGui::TextUnformatted(s_greystation_disc_entry->serial.c_str());
-+          ImGui::Spacing();
-+          ImGui::TextUnformatted("DISC");
 +          const std::string disc_art_path =
 +            GameList::GetCoverImagePath(s_greystation_disc_entry->path,
 +                                        s_greystation_disc_entry->serial + "-disc",
 +                                        s_greystation_disc_entry->title + "-disc");
-+          GPUTexture* const disc_art = !disc_art_path.empty() ?
-+            GetCachedTextureAsync(disc_art_path.c_str()) : s_fallback_disc_texture.get();
-+          ImGui::Image(disc_art, LayoutScale(ImVec2(142.0f, 142.0f)));
-+          ImGui::EndGroup();
++          if (!disc_art_path.empty())
++            disc_art = GetCachedTextureAsync(disc_art_path.c_str());
++        }
++
++        ImGui::SetCursorPos(LayoutScale(ImVec2(270.0f, 150.0f)));
++        ImGui::Image(disc_art, LayoutScale(ImVec2(300.0f, 300.0f)));
++
++        if (s_greystation_disc_entry)
++        {
++          ImGui::SetCursorPos(LayoutScale(ImVec2(105.0f, 112.0f)));
++          GPUTexture* const cover = GetGameListCover(s_greystation_disc_entry.get());
++          ImGui::Image(cover, LayoutScale(ImVec2(245.0f, 344.0f)));
 +        }
 +        else
 +        {
++          ImGui::SetCursorPos(LayoutScale(ImVec2(145.0f, 250.0f)));
++          ImGui::TextUnformatted("NO DISC ARTWORK");
++        }
++
++        ImGui::SetCursorPos(LayoutScale(ImVec2(760.0f, 125.0f)));
++        if (s_greystation_disc_entry)
++        {
++          ImGui::TextWrapped("%s", s_greystation_disc_entry->title.c_str());
++          ImGui::Spacing();
++          if (!s_greystation_disc_entry->serial.empty())
++            ImGui::TextUnformatted(s_greystation_disc_entry->serial.c_str());
++          ImGui::TextUnformatted("PLAYSTATION DISC");
++          ImGui::TextUnformatted("DISC READY");
++        }
++        else
++        {
++          ImGui::TextUnformatted("PLAYSTATION DISC");
 +          ImGui::TextUnformatted(s_greystation_disc_status.c_str());
 +        }
 +
-+        ImGui::SetCursorPos(LayoutScale(64.0f, 392.0f));
-+        if (ImGui::Button("PLAY", LayoutScale(ImVec2(210.0f, 54.0f))))
++        ImGui::SetCursorPos(LayoutScale(ImVec2(760.0f, 410.0f)));
++        if (ImGui::Button("START", LayoutScale(ImVec2(300.0f, 56.0f))))
 +        {
-+          // Always boot the physical drive directly. Never open the Start Game
-+          // picker when disc metadata has not completed.
-+          DoStartDisc("/dev/cd1");
++          const std::string path = s_greystation_disc_entry ?
++            s_greystation_disc_entry->path : std::string("/dev/cd1");
++          DoStartDisc(path);
 +        }
-+        ImGui::SameLine(0.0f, LayoutScale(14.0f));
-+        if (ImGui::Button("GAME SETTINGS", LayoutScale(ImVec2(210.0f, 54.0f))))
++        ImGui::SetCursorPos(LayoutScale(ImVec2(760.0f, 480.0f)));
++        if (ImGui::Button("OPTIONS", LayoutScale(ImVec2(300.0f, 56.0f))))
 +        {
 +          if (s_greystation_disc_entry && !s_greystation_disc_entry->serial.empty())
 +            SwitchToGameSettingsForSerial(s_greystation_disc_entry->serial);
 +          else
 +            SwitchToSettings();
 +        }
++        ImGui::SetCursorPos(LayoutScale(ImVec2(760.0f, 550.0f)));
++        if (ImGui::Button("BACK", LayoutScale(ImVec2(300.0f, 56.0f))))
++          SwitchToGameList();
 +        break;
 +      }
 +
