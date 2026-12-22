@@ -1,7 +1,15 @@
 diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 --- a/src/core/fullscreen_ui.cpp
 +++ b/src/core/fullscreen_ui.cpp
-@@ -1357,77 +1357,127 @@
+@@ -47,5 +47,7 @@
+ #include <atomic>
+ #include <bitset>
++#include <chrono>
++#include <future>
+ #include <unordered_map>
+ #include <utility>
+ #include <vector>
+@@ -1357,76 +1359,232 @@
    EndFullscreenWindow();
  }
  
@@ -80,6 +88,74 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +{
 +  static int selected_tab = 0;
 +  static constexpr const char* tabs[] = {"DISC", "LIBRARY", "SAVES", "SETTINGS"};
++  static std::future<std::unique_ptr<GameList::Entry>> disc_probe;
++  static std::unique_ptr<GameList::Entry> disc_entry;
++  static std::chrono::steady_clock::time_point next_disc_probe{};
++  static std::string disc_device_path;
++  static std::string disc_status = "Checking for a PlayStation disc...";
++
++  // Probe the physical drive off the UI thread. The probe reads the disc TOC
++  // and executable metadata, then reuses DuckStation's existing game database
++  // and cover lookup. Polling is deliberately throttled to avoid repeated
++  // SCSI traffic while the home screen is idle.
++  if (!System::IsValid())
++  {
++    const auto now = std::chrono::steady_clock::now();
++    if (disc_probe.valid())
++    {
++      if (disc_probe.wait_for(std::chrono::milliseconds(0)) == std::future_status::ready)
++      {
++        std::unique_ptr<GameList::Entry> detected = disc_probe.get();
++        const bool changed =
++          (static_cast<bool>(disc_entry) != static_cast<bool>(detected)) ||
++          (disc_entry && detected &&
++           (disc_entry->serial != detected->serial || disc_entry->hash != detected->hash ||
++            disc_entry->title != detected->title));
++
++        if (changed && !disc_device_path.empty())
++          FullscreenUI::s_cover_image_map.erase(disc_device_path);
++
++        disc_entry = std::move(detected);
++        if (disc_entry)
++        {
++          disc_device_path = disc_entry->path;
++          FullscreenUI::s_cover_image_map.erase(disc_device_path);
++          disc_status = "Disc detected";
++        }
++        else
++        {
++          disc_device_path.clear();
++          disc_status = "No readable PlayStation disc detected.";
++        }
++
++        next_disc_probe = now + std::chrono::seconds(5);
++      }
++    }
++    else if (now >= next_disc_probe)
++    {
++      next_disc_probe = now + std::chrono::seconds(5);
++      const auto devices = CDImage::GetDeviceList();
++      if (devices.empty())
++      {
++        if (!disc_device_path.empty())
++          FullscreenUI::s_cover_image_map.erase(disc_device_path);
++        disc_entry.reset();
++        disc_device_path.clear();
++        disc_status = "No CD drive found.";
++      }
++      else
++      {
++        const std::string path = devices.front().first;
++        disc_status = "Checking disc...";
++        disc_probe = std::async(std::launch::async, [path]() {
++          auto entry = std::make_unique<GameList::Entry>();
++          if (!GameList::PopulateEntryFromPath(path, entry.get()))
++            return std::unique_ptr<GameList::Entry>();
++          return entry;
++        });
++      }
++    }
++  }
 +
 +  ImVec2 menu_pos, menu_size;
 +  DrawLandingTemplate(&menu_pos, &menu_size);
@@ -123,20 +199,58 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +    switch (selected_tab)
 +    {
 +      case 0:
++      {
 +        ImGui::TextUnformatted(FSUI_CSTR("DISC"));
 +        ImGui::Spacing();
-+        ImGui::TextWrapped(FSUI_CSTR("Your PlayStation disc will appear here."));
-+        ImGui::TextWrapped(FSUI_CSTR("Game cover and disc artwork will be added in the next stage."));
++        if (disc_entry)
++        {
++          ImGui::TextWrapped("%s", disc_entry->title.c_str());
++          if (!disc_entry->serial.empty())
++            ImGui::Text("Serial: %s", disc_entry->serial.c_str());
++          ImGui::Spacing();
++
++          ImGui::BeginGroup();
++          GPUTexture* const cover = FullscreenUI::GetGameListCover(disc_entry.get());
++          ImGui::Image(cover, LayoutScale(ImVec2(170.0f, 230.0f)));
++          ImGui::SameLine(0.0f, LayoutScale(32.0f));
++
++          ImGui::BeginGroup();
++          ImGui::TextUnformatted(FSUI_CSTR("DISC ART"));
++          const std::string disc_art_path =
++            GameList::GetCoverImagePath(disc_entry->path, disc_entry->serial + "-disc",
++                                        disc_entry->title + "-disc");
++          GPUTexture* const disc_art = !disc_art_path.empty() ?
++            GetCachedTextureAsync(disc_art_path.c_str()) : FullscreenUI::s_fallback_disc_texture.get();
++          ImGui::Image(disc_art, LayoutScale(ImVec2(190.0f, 190.0f)));
++          ImGui::EndGroup();
++          ImGui::EndGroup();
++        }
++        else
++        {
++          ImGui::TextWrapped("%s", disc_status.c_str());
++        }
++
 +        ImGui::Spacing();
 +        if (ImGui::Button(FSUI_CSTR("START GAME"), LayoutScale(ImVec2(260.0f, 66.0f))))
 +        {
-+          s_current_main_window = MainWindowType::StartGame;
-+          QueueResetFocus();
++          if (disc_entry)
++            DoStartDisc(disc_entry->path);
++          else
++          {
++            s_current_main_window = MainWindowType::StartGame;
++            QueueResetFocus();
++          }
 +        }
 +        ImGui::SameLine(0.0f, LayoutScale(16.0f));
 +        if (ImGui::Button(FSUI_CSTR("GAME SETTINGS"), LayoutScale(ImVec2(280.0f, 66.0f))))
-+          SwitchToSettings();
++        {
++          if (disc_entry && !disc_entry->serial.empty())
++            SwitchToGameSettingsForSerial(disc_entry->serial);
++          else
++            SwitchToSettings();
++        }
 +        break;
++      }
 +
 +      case 1:
 +        ImGui::TextUnformatted(FSUI_CSTR("LIBRARY"));
@@ -197,6 +311,5 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +    SetStandardSelectionFooterText(false);
 +  }
 +}
- 
  void FullscreenUI::DrawStartGameWindow()
  {
