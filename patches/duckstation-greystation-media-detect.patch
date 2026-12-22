@@ -121,22 +121,3 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +}
 +
  std::optional<u32> CDImageDevicePS4::DoSCSIRead(LBA lba, SCSIReadMode read_mode)
-@@ -1793,13 +1846,18 @@
- std::vector<std::pair<std::string, std::string>> CDImage::GetDeviceList()
- {
-   std::vector<std::pair<std::string, std::string>> ret;
-   for (u32 i = 0; i < 8; i++)
-   {
-     const std::string path = fmt::format("/dev/cd{}", i);
-     struct stat st {};
-     if (stat(path.c_str(), &st) == 0 && S_ISCHR(st.st_mode))
-       ret.emplace_back(path, path);
-   }
-   return ret;
- }
- 
-+CDImage::DeviceMediaState CDImage::GetDeviceMediaState(const char* filename)
-+{
-+  return CDImageDevicePS4::GetMediaState(filename);
-+}
-+
