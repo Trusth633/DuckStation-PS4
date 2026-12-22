@@ -4,15 +4,17 @@
 
 Replace the desktop-oriented first-launch experience with a controller-friendly PS4 launcher focused on physical PlayStation discs. Keep the emulator core and the proven physical-CD reading path unchanged.
 
-## Startup screen
+## Startup screen and DawnStation-inspired navigation
 
-- Open directly into a full-screen, controller-friendly home screen.
-- Detect the optical drive and inspect the inserted disc using the existing CD device path and game identification/database facilities.
-- Show the detected game title and region when available.
-- Show a game cover and disc artwork only when a reliable local artwork match exists. Never guess artwork from a partial title or serial.
-- If metadata/artwork is unavailable, show a clean generic PlayStation disc presentation and the detected title/serial, if available.
-- Main actions: PLAY and GAME SETTINGS.
-- If no disc is present, show NO DISC DETECTED, a short connection hint, and a disabled Play action.
+- Open directly into a full-screen, controller-friendly home screen. The first screen must be the physical-disc page, not the library or the generic DuckStation landing menu.
+- Use DawnStation as a UX reference for a polished console frontend: clear top-level tabs, large artwork, readable game details, simple controller navigation, and settings grouped into understandable sections. Do not copy its branding or assets.
+- Top-level navigation should be simple: DISC (default/startup tab), LIBRARY, SAVES, and SYSTEM. Keep the existing emulator functionality reachable from these sections.
+- The DISC page is dedicated to the optical drive currently containing a disc. Show the game's cover prominently, the actual disc image when a reliable local match exists, title, serial, region, and drive/media status.
+- Place one visually dominant PLAY action and a secondary GAME SETTINGS action directly beside/below the current game's artwork. PLAY must boot the exact detected `/dev/cdN` path; it must not start a library copy or create an image file.
+- If no disc is present, show a clear NO DISC INSERTED state, a short hint, and a disabled PLAY action. If a disc is present but its identity is unknown, show a generic PS1 cover/disc graphic and any reliable metadata; never guess artwork from a partial title or serial.
+- On initial startup, scan the optical drive before the first home-screen frame is presented where practical; show a short detecting state if identification is still in progress.
+- When the user changes the physical disc while the launcher is idle, automatically detect the change and refresh title, serial, region, cover, disc art, and PLAY availability without requiring an app restart or manual library refresh. Provide a manual Refresh action as a fallback.
+- Do not poll or reopen the optical drive while a game is running. On returning to the launcher after game shutdown, immediately rescan the drive. This avoids interfering with active CD reads.
 
 ## Game settings
 
@@ -59,8 +61,10 @@ Advanced/global settings remain accessible separately rather than cluttering the
 
 ## Acceptance checklist
 
-- [ ] App opens to the new launcher, not the legacy desktop game-list window.
+- [ ] App opens directly to the DISC tab, with the current optical-disc game as the first thing shown.
 - [ ] A physical disc is detected without copying or preloading it to an image file.
+- [ ] Changing the disc while idle automatically updates the displayed game and artwork without restarting the app.
+- [ ] Returning from a game to the launcher triggers a fresh disc scan.
 - [ ] Title/serial are displayed correctly when identifiable.
 - [ ] Artwork matches the identified game; otherwise generic artwork is shown.
 - [ ] Play boots directly from the physical disc.
