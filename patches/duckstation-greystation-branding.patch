@@ -1,0 +1,58 @@
+diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
+--- a/src/core/fullscreen_ui.cpp
++++ b/src/core/fullscreen_ui.cpp
+@@ -1313,1 +1313,1 @@
+-                  ImGui::GetColorU32(ImGuiCol_Text), "DuckStation");
++                  ImGui::GetColorU32(ImGuiCol_Text), "GreyStation");
+@@ -1522,1 +1522,1 @@
+-    if (HorizontalMenuItem(GetCachedTexture("fullscreenui/exit.png"), FSUI_CSTR("Exit DuckStation"),
++    if (HorizontalMenuItem(GetCachedTexture("fullscreenui/exit.png"), FSUI_CSTR("Exit GreyStation"),
+@@ -4371,1 +4371,1 @@
+-                  FSUI_CSTR("Determines the size of screenshots created by DuckStation."), "Display", "ScreenshotMode",
++                  FSUI_CSTR("Determines the size of screenshots created by GreyStation."), "Display", "ScreenshotMode",
+@@ -4920,1 +4920,1 @@
+-                    FSUI_CSTR("When enabled and logged in, DuckStation will scan for achievements on startup."),
++                    FSUI_CSTR("When enabled and logged in, GreyStation will scan for achievements on startup."),
+@@ -4953,1 +4953,1 @@
+-                    FSUI_CSTR("When enabled, DuckStation will assume all achievements are locked and not send any "
++                    FSUI_CSTR("When enabled, GreyStation will assume all achievements are locked and not send any "
+@@ -4958,1 +4958,1 @@
+-    FSUI_CSTR("When enabled, DuckStation will list achievements from unofficial sets. These achievements are not "
++    FSUI_CSTR("When enabled, GreyStation will list achievements from unofficial sets. These achievements are not "
+@@ -6860,1 +6860,1 @@
+-  ImGui::OpenPopup(FSUI_CSTR("About DuckStation"));
++  ImGui::OpenPopup(FSUI_CSTR("About GreyStation"));
+@@ -6866,1 +6866,1 @@
+-  if (ImGui::BeginPopupModal(FSUI_CSTR("About DuckStation"), &s_about_window_open,
++  if (ImGui::BeginPopupModal(FSUI_CSTR("About GreyStation"), &s_about_window_open,
+@@ -6870,1 +6870,1 @@
+-                       FSUI_CSTR("DuckStation is a free and open-source simulator/emulator of the Sony PlayStation(TM) "
++                       FSUI_CSTR("GreyStation is a free and open-source simulator/emulator of the Sony PlayStation(TM) "
+@@ -7059,1 +7059,1 @@
+-TRANSLATE_NOOP("FullscreenUI", "About DuckStation");
++TRANSLATE_NOOP("FullscreenUI", "About GreyStation");
+@@ -7186,1 +7186,1 @@
+-TRANSLATE_NOOP("FullscreenUI", "Determines the size of screenshots created by DuckStation.");
++TRANSLATE_NOOP("FullscreenUI", "Determines the size of screenshots created by GreyStation.");
+@@ -7208,1 +7208,1 @@
+-TRANSLATE_NOOP("FullscreenUI", "DuckStation is a free and open-source simulator/emulator of the Sony PlayStation(TM) console, focusing on playability, speed, and long-term maintainability.");
++TRANSLATE_NOOP("FullscreenUI", "GreyStation is a free and open-source simulator/emulator of the Sony PlayStation(TM) console, focusing on playability, speed, and long-term maintainability.");
+@@ -7245,1 +7245,1 @@
+-TRANSLATE_NOOP("FullscreenUI", "Exit DuckStation");
++TRANSLATE_NOOP("FullscreenUI", "Exit GreyStation");
+@@ -7620,1 +7620,1 @@
+-TRANSLATE_NOOP("FullscreenUI", "When enabled and logged in, DuckStation will scan for achievements on startup.");
++TRANSLATE_NOOP("FullscreenUI", "When enabled and logged in, GreyStation will scan for achievements on startup.");
+@@ -7621,1 +7621,1 @@
+-TRANSLATE_NOOP("FullscreenUI", "When enabled, DuckStation will assume all achievements are locked and not send any unlock notifications to the server.");
++TRANSLATE_NOOP("FullscreenUI", "When enabled, GreyStation will assume all achievements are locked and not send any unlock notifications to the server.");
+@@ -7622,1 +7622,1 @@
+-TRANSLATE_NOOP("FullscreenUI", "When enabled, DuckStation will list achievements from unofficial sets. These achievements are not tracked by RetroAchievements.");
++TRANSLATE_NOOP("FullscreenUI", "When enabled, GreyStation will list achievements from unofficial sets. These achievements are not tracked by RetroAchievements.");
+
+diff --git a/src/duckstation-nogui/ps4_nogui_platform.cpp b/src/duckstation-nogui/ps4_nogui_platform.cpp
+--- a/src/duckstation-nogui/ps4_nogui_platform.cpp
++++ b/src/duckstation-nogui/ps4_nogui_platform.cpp
+@@ -1,1 +1,1 @@
+-    std::string text = fmt::format("DuckStation: {}\\n{}", title, message.substr(0, 400));
++    std::string text = fmt::format("GreyStation: {}\\n{}", title, message.substr(0, 400));
