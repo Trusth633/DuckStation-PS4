@@ -46,7 +46,7 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +    FullscreenUI::WaitForGreyStationDiscProbe();
      if (System::IsValid())
        return;
-@@ -1357,77 +1380,248 @@
+@@ -1357,76 +1380,231 @@
    EndFullscreenWindow();
  }
  
@@ -126,10 +126,7 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +  static int selected_tab = 0;
 +  static constexpr const char* tabs[] = {"DISC", "LIBRARY", "SAVES", "SETTINGS"};
 +
-+  // Probe the physical drive off the UI thread. The probe reads the disc TOC
-+  // and executable metadata, then reuses DuckStation's existing game database
-+  // and cover lookup. Polling is deliberately throttled to avoid repeated
-+  // SCSI traffic while the home screen is idle.
++  // Read disc metadata away from the render thread.
 +  if (!System::IsValid())
 +  {
 +    const auto now = std::chrono::steady_clock::now();
@@ -141,23 +138,25 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +        const bool changed =
 +          (static_cast<bool>(s_greystation_disc_entry) != static_cast<bool>(detected)) ||
 +          (s_greystation_disc_entry && detected &&
-+           (s_greystation_disc_entry->serial != detected->serial || s_greystation_disc_entry->hash != detected->hash ||
++           (s_greystation_disc_entry->serial != detected->serial ||
++            s_greystation_disc_entry->hash != detected->hash ||
 +            s_greystation_disc_entry->title != detected->title));
 +
 +        if (changed && !s_greystation_disc_device_path.empty())
-+          FullscreenUI::s_cover_image_map.erase(s_greystation_disc_device_path);
++          s_cover_image_map.erase(s_greystation_disc_device_path);
 +
 +        s_greystation_disc_entry = std::move(detected);
 +        if (s_greystation_disc_entry)
 +        {
 +          s_greystation_disc_device_path = s_greystation_disc_entry->path;
-+          FullscreenUI::s_cover_image_map.erase(s_greystation_disc_device_path);
-+          s_greystation_disc_status = "Disc detected";
++          if (changed)
++            s_cover_image_map.erase(s_greystation_disc_device_path);
++          s_greystation_disc_status = "DISC READY";
 +        }
 +        else
 +        {
 +          s_greystation_disc_device_path.clear();
-+          s_greystation_disc_status = "No readable PlayStation disc detected.";
++          s_greystation_disc_status = "NO PLAYSTATION DISC";
 +        }
 +
 +        s_greystation_next_disc_probe = now + std::chrono::seconds(5);
@@ -170,15 +169,15 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +      if (devices.empty())
 +      {
 +        if (!s_greystation_disc_device_path.empty())
-+          FullscreenUI::s_cover_image_map.erase(s_greystation_disc_device_path);
++          s_cover_image_map.erase(s_greystation_disc_device_path);
 +        s_greystation_disc_entry.reset();
 +        s_greystation_disc_device_path.clear();
-+        s_greystation_disc_status = "No CD drive found.";
++        s_greystation_disc_status = "NO CD DRIVE";
 +      }
 +      else
 +      {
 +        const std::string path = devices.front().first;
-+        s_greystation_disc_status = "Checking disc...";
++        s_greystation_disc_status = "READING DISC...";
 +        s_greystation_disc_probe_active.store(true, std::memory_order_release);
 +        try
 +        {
@@ -203,7 +202,7 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +        {
 +          s_greystation_disc_probe_active.store(false, std::memory_order_release);
 +          s_greystation_disc_probe_cv.notify_all();
-+          s_greystation_disc_status = "Could not start disc detection.";
++          s_greystation_disc_status = "DISC CHECK FAILED";
 +        }
 +      }
 +    }
@@ -223,21 +222,21 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +  if (BeginFullscreenWindow(menu_pos, menu_size, "greystation_home",
 +                            ImVec4(0.035f, 0.045f, 0.065f, 1.0f)))
 +  {
++    // Compact navigation with no large cards or secondary descriptions.
 +    ImGui::SetCursorPos(LayoutScale(48.0f, 24.0f));
++    ImGui::TextUnformatted("GREYSTATION");
++    ImGui::SameLine(0.0f, LayoutScale(42.0f));
 +    for (int i = 0; i < 4; i++)
 +    {
 +      if (i != 0)
-+        ImGui::SameLine(0.0f, LayoutScale(12.0f));
++        ImGui::SameLine(0.0f, LayoutScale(10.0f));
 +
 +      const bool selected = (i == selected_tab);
 +      if (selected)
 +        ImGui::PushStyleColor(ImGuiCol_Button, UIPrimaryColor);
-+
-+      const bool clicked = ImGui::Button(tabs[i], LayoutScale(ImVec2(190.0f, 58.0f)));
-+
++      const bool clicked = ImGui::Button(tabs[i], LayoutScale(ImVec2(118.0f, 38.0f)));
 +      if (selected)
 +        ImGui::PopStyleColor();
-+
 +      if (clicked)
 +      {
 +        selected_tab = i;
@@ -245,56 +244,49 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +      }
 +    }
 +
-+    ImGui::SetCursorPos(LayoutScale(70.0f, 142.0f));
-+    ImGui::BeginGroup();
-+
++    ImGui::SetCursorPos(LayoutScale(64.0f, 112.0f));
 +    switch (selected_tab)
 +    {
 +      case 0:
 +      {
-+        ImGui::TextUnformatted(FSUI_CSTR("DISC"));
-+        ImGui::Spacing();
 +        if (s_greystation_disc_entry)
 +        {
++          ImGui::BeginGroup();
++          GPUTexture* const cover = GetGameListCover(s_greystation_disc_entry.get());
++          ImGui::Image(cover, LayoutScale(ImVec2(156.0f, 218.0f)));
++          ImGui::EndGroup();
++          ImGui::SameLine(0.0f, LayoutScale(28.0f));
++          ImGui::BeginGroup();
++          ImGui::SetCursorPosY(LayoutScale(18.0f));
 +          ImGui::TextWrapped("%s", s_greystation_disc_entry->title.c_str());
-+          if (!s_greystation_disc_entry->serial.empty())
-+            ImGui::Text("Serial: %s", s_greystation_disc_entry->serial.c_str());
 +          ImGui::Spacing();
-+
-+          ImGui::BeginGroup();
-+          GPUTexture* const cover = FullscreenUI::GetGameListCover(s_greystation_disc_entry.get());
-+          ImGui::Image(cover, LayoutScale(ImVec2(170.0f, 230.0f)));
-+          ImGui::SameLine(0.0f, LayoutScale(32.0f));
-+
-+          ImGui::BeginGroup();
-+          ImGui::TextUnformatted(FSUI_CSTR("DISC ART"));
++          if (!s_greystation_disc_entry->serial.empty())
++            ImGui::TextUnformatted(s_greystation_disc_entry->serial.c_str());
++          ImGui::Spacing();
++          ImGui::TextUnformatted("DISC");
 +          const std::string disc_art_path =
-+            GameList::GetCoverImagePath(s_greystation_disc_entry->path, s_greystation_disc_entry->serial + "-disc",
++            GameList::GetCoverImagePath(s_greystation_disc_entry->path,
++                                        s_greystation_disc_entry->serial + "-disc",
 +                                        s_greystation_disc_entry->title + "-disc");
 +          GPUTexture* const disc_art = !disc_art_path.empty() ?
-+            GetCachedTextureAsync(disc_art_path.c_str()) : FullscreenUI::s_fallback_disc_texture.get();
-+          ImGui::Image(disc_art, LayoutScale(ImVec2(190.0f, 190.0f)));
-+          ImGui::EndGroup();
++            GetCachedTextureAsync(disc_art_path.c_str()) : s_fallback_disc_texture.get();
++          ImGui::Image(disc_art, LayoutScale(ImVec2(142.0f, 142.0f)));
 +          ImGui::EndGroup();
 +        }
 +        else
 +        {
-+          ImGui::TextWrapped("%s", s_greystation_disc_status.c_str());
++          ImGui::TextUnformatted(s_greystation_disc_status.c_str());
 +        }
 +
-+        ImGui::Spacing();
-+        if (ImGui::Button(FSUI_CSTR("START GAME"), LayoutScale(ImVec2(260.0f, 66.0f))))
++        ImGui::SetCursorPos(LayoutScale(64.0f, 392.0f));
++        if (ImGui::Button("PLAY", LayoutScale(ImVec2(210.0f, 54.0f))))
 +        {
-+          if (s_greystation_disc_entry)
-+            DoStartDisc(s_greystation_disc_entry->path);
-+          else
-+          {
-+            s_current_main_window = MainWindowType::StartGame;
-+            QueueResetFocus();
-+          }
++          // Always boot the physical drive directly. Never open the Start Game
++          // picker when disc metadata has not completed.
++          DoStartDisc("/dev/cd1");
 +        }
-+        ImGui::SameLine(0.0f, LayoutScale(16.0f));
-+        if (ImGui::Button(FSUI_CSTR("GAME SETTINGS"), LayoutScale(ImVec2(280.0f, 66.0f))))
++        ImGui::SameLine(0.0f, LayoutScale(14.0f));
++        if (ImGui::Button("GAME SETTINGS", LayoutScale(ImVec2(210.0f, 54.0f))))
 +        {
 +          if (s_greystation_disc_entry && !s_greystation_disc_entry->serial.empty())
 +            SwitchToGameSettingsForSerial(s_greystation_disc_entry->serial);
@@ -305,34 +297,26 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +      }
 +
 +      case 1:
-+        ImGui::TextUnformatted(FSUI_CSTR("LIBRARY"));
++        ImGui::TextUnformatted("LIBRARY");
 +        ImGui::Spacing();
-+        ImGui::TextWrapped(FSUI_CSTR("Browse your installed PlayStation games."));
-+        ImGui::Spacing();
-+        if (ImGui::Button(FSUI_CSTR("OPEN LIBRARY"), LayoutScale(ImVec2(280.0f, 66.0f))))
++        if (ImGui::Button("OPEN", LayoutScale(ImVec2(160.0f, 48.0f))))
 +          SwitchToGameList();
 +        break;
 +
 +      case 2:
-+        ImGui::TextUnformatted(FSUI_CSTR("SAVES"));
++        ImGui::TextUnformatted("SAVES");
 +        ImGui::Spacing();
-+        ImGui::TextWrapped(FSUI_CSTR("Load a saved game state."));
-+        ImGui::Spacing();
-+        if (ImGui::Button(FSUI_CSTR("LOAD SAVE STATE"), LayoutScale(ImVec2(300.0f, 66.0f))))
++        if (ImGui::Button("LOAD", LayoutScale(ImVec2(160.0f, 48.0f))))
 +          OpenSaveStateSelector(true);
 +        break;
 +
 +      case 3:
-+        ImGui::TextUnformatted(FSUI_CSTR("SETTINGS"));
++        ImGui::TextUnformatted("SETTINGS");
 +        ImGui::Spacing();
-+        ImGui::TextWrapped(FSUI_CSTR("Configure controls, display and emulation."));
-+        ImGui::Spacing();
-+        if (ImGui::Button(FSUI_CSTR("OPEN SETTINGS"), LayoutScale(ImVec2(280.0f, 66.0f))))
++        if (ImGui::Button("OPEN", LayoutScale(ImVec2(160.0f, 48.0f))))
 +          SwitchToSettings();
 +        break;
 +    }
-+
-+    ImGui::EndGroup();
 +  }
 +  EndFullscreenWindow();
 +
@@ -363,6 +347,5 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +    SetStandardSelectionFooterText(false);
 +  }
 +}
- 
  void FullscreenUI::DrawStartGameWindow()
  {
