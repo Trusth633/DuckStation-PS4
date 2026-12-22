@@ -93,14 +93,4 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +  return false;
 +}
 +
- #endif bool CDImage::IsDeviceName(const char* filename)
- {
-   return false;
- }
- 
-+bool CDImage::IsDeviceReady(const char* filename)
-+{
-+  return false;
-+}
-+
  #endif
