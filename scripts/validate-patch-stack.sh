@@ -25,6 +25,10 @@ apply_git_patch duckstation-ps4-cd.patch
 apply_git_patch duckstation-greystation-media-detect.patch
 apply_git_patch duckstation-greystation-branding.patch
 
+echo "Checking and applying duckstation-greystation-disc-home.patch"
+patch --dry-run --batch -p1 -d "$SRC" < "$ROOT/patches/duckstation-greystation-disc-home.patch"
+patch --batch -p1 -d "$SRC" < "$ROOT/patches/duckstation-greystation-disc-home.patch"
+
 echo "Checking resulting source diff"
 git -C "$SRC" diff --check
 echo "Checking shell script syntax"
@@ -43,9 +47,10 @@ echo "Remaining product-name references in visible UI sources:"
 grep -n "DuckStation" "$SRC/src/core/fullscreen_ui.cpp" "$SRC/src/duckstation-nogui/ps4_nogui_platform.cpp" || true
 
 echo "Reversing applied patches in reverse order"
+patch --batch -R -p1 -d "$SRC" < "$ROOT/patches/duckstation-greystation-disc-home.patch"
 git -C "$SRC" apply --unidiff-zero --reverse "$ROOT/patches/duckstation-greystation-branding.patch"
 git -C "$SRC" apply --reverse "$ROOT/patches/duckstation-greystation-media-detect.patch"
 git -C "$SRC" apply --reverse "$ROOT/patches/duckstation-ps4-cd.patch"
 git -C "$SRC" apply --reverse "$ROOT/patches/duckstation-ps4.patch"
 git -C "$SRC" diff --exit-code
-echo "Isolated media-detection patch stack checks passed."
+echo "GreyStation DISC home patch stack checks passed."
