@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version (like 00.04). Leave empty to only build, without a release."
+        description: "GreyStation package version (like 00.04). Leave empty to only build, without a release."
         required: false
         default: ""
   push:
