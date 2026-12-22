@@ -5,8 +5,12 @@ diff --git a/src/util/cd_image.h b/src/util/cd_image.h
    /// Returns true if the specified filename is a CD-ROM device name.
    static bool IsDeviceName(const char* filename);
 +
++#if defined(__PS4__)
 +  /// Performs a lightweight media-presence check without opening the disc image or reading its TOC.
 +  static bool IsDeviceReady(const char* filename);
++#else
++  static bool IsDeviceReady(const char* filename) { return false; }
++#endif
  
 diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 --- a/src/util/cd_image_device.cpp
@@ -91,26 +95,3 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +  return CDImageDevicePS4::IsMediaReady(filename);
 +}
 +
-@@ -1814,17 +1848,22 @@
- #else
- std::unique_ptr<CDImage> CDImage::OpenDeviceImage(const char* filename, Error* error)
- {
-   return {};
- }
- 
- std::vector<std::pair<std::string, std::string>> CDImage::GetDeviceList()
- {
-   return {};
- }
- 
- bool CDImage::IsDeviceName(const char* filename)
- {
-   return false;
- }
- 
-+bool CDImage::IsDeviceReady(const char* filename)
-+{
-+  return false;
-+}
-+
- #endif
