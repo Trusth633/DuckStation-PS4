@@ -81,7 +81,7 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
                 (status & PS4_CAM_AUTOSNS_VALID) != 0);
 +  }
    return std::nullopt;
-@@ -1666,4 +1684,39 @@
+@@ -1666,4 +1684,44 @@
    return Seek(1, Position{0, 0, 0});
  }
  
