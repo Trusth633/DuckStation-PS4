@@ -33,7 +33,6 @@ apply_patch() {
         fi
         return 1
     fi
-    git -C "$SRC" apply "${patch_flags[@]}" "$patch"
 }
 
 apply_patch duckstation-ps4.patch
