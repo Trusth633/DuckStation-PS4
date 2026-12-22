@@ -26,7 +26,7 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
    ImGuiFullscreen::BeginLayout();
 +  PollDiscHomeMedia();
  
-@@ -1362,72 +1376,212 @@
+@@ -1362,72 +1376,218 @@
 -void FullscreenUI::DrawLandingWindow()
 -{
 -  ImVec2 menu_pos, menu_size;
@@ -173,11 +173,17 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +  if (!s_disc_home_media_state_initialized)
 +  {
 +    s_disc_home_media_state_initialized = true;
-+    s_disc_home_media_ready = false;
 +    if (media_ready)
++    {
 +      RefreshDiscHome(true);
++    }
 +    else
-+      RefreshDiscHome(false);
++    {
++      s_disc_home_media_ready = false;
++      s_disc_home_entry.reset();
++      s_disc_home_device_path = drive_found ? "/dev/cd1" : std::string();
++      s_cover_image_map.erase("/dev/cd1");
++    }
 +  }
 +  else if (media_state == CDImage::DeviceMediaState::Changed &&
 +           s_disc_home_last_media_state != CDImage::DeviceMediaState::Changed)
