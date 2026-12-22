@@ -485,7 +485,7 @@ __attribute__((constructor(200))) static void ps4_host_early_init()
 {
   const char* dir = ps4_data_dir();
   ps4_log_init();
-  for (const char* sub : {"/bios", "/games", "/memcards", "/savestates", "/cache"})
+  for (const char* sub : {"/bios", "/games", "/memcards", "/savestates", "/cache", "/discart"})
     mkdir((std::string(dir) + sub).c_str(), 0777);
   k_user_init(nullptr);
   char version[16] = "?";
