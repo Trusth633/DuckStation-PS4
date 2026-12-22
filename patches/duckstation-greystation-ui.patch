@@ -33,29 +33,20 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +}
 +
  } // namespace FullscreenUI
-@@ -962,4 +987 ,5 @@
+@@ -962,4 +983,5 @@
    params.override_fast_boot = std::move(fast_boot);
    Host::RunOnCPUThread([params = std::move(params)]() {
 +    FullscreenUI::WaitForGreyStationDiscProbe();
      if (System::IsValid())
        return;
-@@ -1012,5 +1038,6 @@
+@@ -1012,5 +1034,6 @@
  void FullscreenUI::DoStartDisc(std::string path)
  {
    Host::RunOnCPUThread([path = std::move(path)]() mutable {
 +    FullscreenUI::WaitForGreyStationDiscProbe();
      if (System::IsValid())
        return;
-@@ -47,5 +47,9 @@
- #include <atomic>
- #include <bitset>
-+#include <chrono>
-+#include <condition_variable>
-+#include <future>
-+#include <mutex>
- #include <unordered_map>
- #include <utility>
- #include <vector>
+
 @@ -1357,77 +1380,248 @@
    EndFullscreenWindow();
  }
