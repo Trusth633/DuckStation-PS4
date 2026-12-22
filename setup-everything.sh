@@ -5,12 +5,20 @@ export PS4_BUILD_ROOT="${PS4_BUILD_ROOT:-$HOME/dk64-build}"
 export PSB="$PS4_BUILD_ROOT"
 export PS4_SYSROOT="$PS4_BUILD_ROOT/sysroot"
 export OPENORBIS="${OPENORBIS:-/opt/pacbrew/ps4/openorbis}"
-PKG_VERSION="${DS_VERSION:-00.05}"
 GREYSTATION_VERSION="${GREYSTATION_VERSION:-1.0.1}"
 
 step() { printf '\n\033[1;32m==> %s\033[0m\n' "$*"; }
 note() { printf '    %s\n' "$*"; }
 fail() { printf '\n\033[1;31mError: %s\033[0m\n' "$*" >&2; exit 1; }
+
+if [ -n "${DS_VERSION:-}" ]; then
+    PKG_VERSION="$DS_VERSION"
+else
+    IFS=. read -r GS_MAJOR GS_MINOR GS_PATCH <<< "$GREYSTATION_VERSION"
+    [[ "$GS_MAJOR" =~ ^[0-9]{1,2}$ && "$GS_MINOR" == 0 && "$GS_PATCH" =~ ^[0-9]{1,2}$ ]] ||
+        fail "GreyStation version must follow vMAJOR.0.PATCH (each numeric component up to 2 digits)"
+    PKG_VERSION="$(printf '%02d.%02d' "$GS_MAJOR" "$GS_PATCH")"
+fi
 
 chmod +x "$HERE"/scripts/*.sh "$HERE"/scripts/*.py "$HERE"/toolchain/*.sh "$HERE"/toolchain/bin/* 2>/dev/null || true
 case "$HERE" in *" "*) fail "move this folder to a path without spaces (now: $HERE)" ;; esac
