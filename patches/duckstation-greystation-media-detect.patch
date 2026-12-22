@@ -28,14 +28,14 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +                                   u32 timeout_ms = 15000, bool log_errors = true,
 +                                   u8* sense_key = nullptr, u8* asc = nullptr);
    std::optional<u32> DoSCSIRead(LBA lba, SCSIReadMode read_mode);
-@@ -1433,3 +1436,5 @@
+@@ -1432,3 +1435,5 @@
  
 -std::optional<u32> CDImageDevicePS4::DoSCSICommand(std::span<const u8> cdb, std::span<u8> out_buffer)
 +std::optional<u32> CDImageDevicePS4::DoSCSICommand(std::span<const u8> cdb, std::span<u8> out_buffer,
 +                                                   u32 timeout_ms, bool log_errors,
 +                                                   u8* sense_key, u8* asc)
  {
-@@ -1435,2 +1440,6 @@
+@@ -1434,2 +1439,6 @@
  {
 +  if (sense_key)
 +    *sense_key = 0;
@@ -71,18 +71,19 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +      if (asc)
 +        *asc = ccb.csio.sense_data[12];
        m_last_scsi_error += fmt::format(" SK={:X} ASC={:02X} ASCQ={:02X}",
-@@ -1502,6 +1517,8 @@
+@@ -1500,6 +1515,9 @@
    }
 -  Log_ErrorFmt("SCSI opcode {:02X}: {}", cdb[0], m_last_scsi_error);
 -  Log_ErrorFmt("SCSI opcode {:02X} failed: CAM status {:X}, SCSI status {:02X}, residual {}, sense residual {}, autosense valid {}",
++  if (log_errors)
++  {
++    Log_ErrorFmt("SCSI opcode {:02X}: {}", cdb[0], m_last_scsi_error);
++    Log_ErrorFmt("SCSI opcode {:02X} failed: CAM status {:X}, SCSI status {:02X}, residual {}, sense residual {}, autosense valid {}",
                 cdb[0], status, ccb.csio.scsi_status, ccb.csio.resid, ccb.csio.sense_resid,
                 (status & PS4_CAM_AUTOSNS_VALID) != 0);
++  }
    return std::nullopt;
-+  if (log_errors)
-+    Log_ErrorFmt("SCSI opcode {:02X}: {}", cdb[0], m_last_scsi_error);
-+  if (log_errors)
-+    Log_ErrorFmt("SCSI opcode {:02X} failed: CAM status {:X}, SCSI status {:02X}, residual {}, sense residual {}, autosense valid {}",
-@@ -1667,4 +1684,39 @@
+@@ -1667,4 +1685,39 @@
    return Seek(1, Position{0, 0, 0});
  }
  
