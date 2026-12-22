@@ -19,7 +19,7 @@ apply_patch() {
         patch_flags+=(--unidiff-zero)
     fi
     echo "Checking and applying $1"
-    if ! git -C "$SRC" apply --verbose --check "${patch_flags[@]}" "$patch"; then
+    if ! git -C "$SRC" apply --verbose "${patch_flags[@]}" "$patch"; then
         if [ "$1" = "duckstation-greystation-branding.patch" ]; then
             echo "--- fullscreen_ui.cpp around branding target ---"
             nl -ba "$SRC/src/core/fullscreen_ui.cpp" | sed -n '910,928p'
