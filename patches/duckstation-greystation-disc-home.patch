@@ -13,7 +13,7 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +static CDImage::DeviceMediaState s_disc_home_last_media_state = CDImage::DeviceMediaState::Unknown;
 +static double s_disc_home_last_probe_time = 0.0;
  static ImGuiFullscreen::FileSelectorFilters GetDiscImageFilters();
-@@ -638,2 +638,5 @@
+@@ -647,2 +650,5 @@
    if (!System::IsValid())
 +  {
      SwitchToLanding();
