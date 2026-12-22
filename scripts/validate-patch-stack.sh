@@ -20,7 +20,7 @@ apply_patch() {
     fi
     echo "Checking and applying $1"
     if [ "$1" = "duckstation-greystation-disc-home.patch" ] || [ "$1" = "duckstation-greystation-media-detect.patch" ]; then
-        if ! (cd "$SRC" && patch --verbose --fuzz=0 -p1 < "$patch"); then
+        if ! (cd "$SRC" && patch --verbose -p1 < "$patch"); then
             if [ "$1" = "duckstation-greystation-disc-home.patch" ]; then
                 echo "--- fullscreen_ui.cpp around initialization target ---"
                 nl -ba "$SRC/src/core/fullscreen_ui.cpp" | sed -n '630,660p'
