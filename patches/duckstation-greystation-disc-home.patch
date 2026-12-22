@@ -182,7 +182,7 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +    else
 +    {
 +      ImGui::PushFont(g_large_font);
-+      ImGui::TextUnformatted(s_disc_home_drive_found ? FSUI_CSTR("DISC NOT RECOGNISED")
++      ImGui::TextUnformatted(s_disc_home_drive_found ? FSUI_CSTR("NO DISC OR UNRECOGNISED DISC")
 +                                                     : FSUI_CSTR("NO OPTICAL DRIVE FOUND"));
 +      ImGui::PopFont();
 +      ImGui::TextWrapped(FSUI_CSTR("Insert an original PS1 CD, then refresh to identify it."));
