@@ -1,73 +1,69 @@
 #!/usr/bin/env python3
+"""Generate GreyStation PS4 package artwork without upstream DuckStation branding."""
 import os
-import shutil
 import sys
-
+import math
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 out = sys.argv[1]
-duck_path = sys.argv[2] if len(sys.argv) > 2 else ""
-here = os.path.dirname(os.path.abspath(__file__))
-custom = os.path.join(here, "..", "assets", "art")
+os.makedirs(out, exist_ok=True)
 
-def font(size):
-    for path in ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-                 "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
-                 "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf"):
+def font(size, bold=True):
+    candidates = (
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/TTF/DejaVuSans.ttf",
+    )
+    for path in candidates:
         if os.path.exists(path):
             return ImageFont.truetype(path, size)
     return ImageFont.load_default()
 
-def backdrop(w, h):
+def background(w, h):
     img = Image.new("RGB", (w, h))
     px = img.load()
     for y in range(h):
-        t = y / (h - 1)
-        r = int(14 + 26 * t)
-        g = int(18 + 30 * t)
-        b = int(40 + 70 * t)
+        t = y / max(1, h - 1)
         for x in range(w):
-            px[x, y] = (r, g, b)
-    glow = Image.new("L", (w, h), 0)
-    d = ImageDraw.Draw(glow)
-    d.ellipse([w * 0.25, h * 0.1, w * 0.75, h * 0.9], fill=90)
-    glow = glow.filter(ImageFilter.GaussianBlur(min(w, h) * 0.12))
-    return Image.composite(Image.new("RGB", (w, h), (70, 110, 200)), img, glow)
+            glow = max(0.0, 1.0 - math.sqrt(((x / w) - .72) ** 2 + ((y / h) - .28) ** 2) * 1.25)
+            px[x, y] = (int(13 + 19*t + 15*glow), int(17 + 22*t + 28*glow), int(27 + 33*t + 55*glow))
+    return img
 
-def duck(size):
-    if duck_path and os.path.exists(duck_path):
-        img = Image.open(duck_path).convert("RGBA")
-        img.thumbnail((size, size), Image.LANCZOS)
-        return img
-    return None
+def draw_disc(draw, cx, cy, radius, scale=1.0):
+    draw.ellipse((cx-radius, cy-radius, cx+radius, cy+radius), fill=(177, 190, 207), outline=(238, 243, 250), width=max(1, int(3*scale)))
+    draw.ellipse((cx-radius*.78, cy-radius*.78, cx+radius*.78, cy+radius*.78), outline=(95, 117, 145), width=max(1, int(2*scale)))
+    draw.ellipse((cx-radius*.48, cy-radius*.48, cx+radius*.48, cy+radius*.48), fill=(46, 60, 82), outline=(210, 220, 232), width=max(1, int(2*scale)))
+    draw.ellipse((cx-radius*.12, cy-radius*.12, cx+radius*.12, cy+radius*.12), fill=(15, 20, 30), outline=(220, 228, 238), width=max(1, int(2*scale)))
+    draw.arc((cx-radius*.9, cy-radius*.9, cx+radius*.9, cy+radius*.9), 205, 325, fill=(117, 181, 232), width=max(2, int(5*scale)))
 
-def centered(draw, w, y, text, size, fill):
-    f = font(size)
-    box = draw.textbbox((0, 0), text, font=f)
-    x = (w - (box[2] - box[0])) // 2
-    draw.text((x + 4, y + 4), text, font=f, fill=(0, 0, 0))
-    draw.text((x, y), text, font=f, fill=fill)
+def make_icon():
+    im = background(512, 512).convert("RGBA")
+    d = ImageDraw.Draw(im)
+    draw_disc(d, 256, 210, 154, 1.0)
+    # A clean G mark on the disc hub.
+    d.rounded_rectangle((208, 162, 304, 258), radius=25, fill=(24, 34, 50), outline=(133, 188, 231), width=5)
+    d.text((256, 209), "G", font=font(76), fill=(235, 242, 250), anchor="mm")
+    d.text((256, 414), "GREYSTATION", font=font(39), fill=(245, 248, 252), anchor="mm", stroke_width=1, stroke_fill=(15, 20, 30))
+    im.convert("RGB").save(os.path.join(out, "icon0.png"), quality=95)
 
-if os.path.exists(os.path.join(custom, "icon0.png")):
-    shutil.copy(os.path.join(custom, "icon0.png"), os.path.join(out, "icon0.png"))
-else:
-    icon = backdrop(512, 512)
-    d = duck(340)
-    if d:
-        icon.paste(d, ((512 - d.width) // 2, 40), d)
-    centered(ImageDraw.Draw(icon), 512, 400, "DuckStation", 62, (255, 255, 255))
-    icon.save(os.path.join(out, "icon0.png"))
+def make_banner(path, subtitle=True):
+    im = background(1920, 1080).convert("RGBA")
+    d = ImageDraw.Draw(im)
+    # Large restrained disc mark on the left, with a soft halo.
+    halo = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    hd = ImageDraw.Draw(halo)
+    hd.ellipse((210, 170, 950, 910), fill=(75, 135, 205, 48))
+    halo = halo.filter(ImageFilter.GaussianBlur(75))
+    im = Image.alpha_composite(im, halo)
+    d = ImageDraw.Draw(im)
+    draw_disc(d, 580, 535, 300, 1.7)
+    d.rounded_rectangle((482, 437, 678, 633), radius=48, fill=(24, 34, 50), outline=(133, 188, 231), width=8)
+    d.text((580, 535), "G", font=font(150), fill=(240, 245, 252), anchor="mm")
+    d.text((1080, 455), "GreyStation", font=font(132), fill=(246, 248, 252), anchor="lm", stroke_width=2, stroke_fill=(15, 20, 30))
+    if subtitle:
+        d.text((1090, 600), "PLAYSTATION 1  •  PS4", font=font(43, False), fill=(164, 190, 220), anchor="lm")
+        d.rounded_rectangle((1090, 690, 1575, 698), radius=4, fill=(91, 157, 211))
+    im.convert("RGB").save(path, quality=94)
 
-if os.path.exists(os.path.join(custom, "pic0.png")):
-    shutil.copy(os.path.join(custom, "pic0.png"), os.path.join(out, "pic0.png"))
-
-if os.path.exists(os.path.join(custom, "pic1.png")):
-    shutil.copy(os.path.join(custom, "pic1.png"), os.path.join(out, "pic1.png"))
-else:
-    pic = backdrop(1920, 1080)
-    d = duck(520)
-    if d:
-        pic.paste(d, ((1920 - d.width) // 2, 170), d)
-    centered(ImageDraw.Draw(pic), 1920, 740, "DuckStation", 130, (255, 255, 255))
-    centered(ImageDraw.Draw(pic), 1920, 900, "PS1 emulator for PS4", 54, (200, 215, 255))
-    pic.save(os.path.join(out, "pic1.png"))
+make_icon()
+make_banner(os.path.join(out, "pic0.png"), subtitle=False)
+make_banner(os.path.join(out, "pic1.png"), subtitle=True)
