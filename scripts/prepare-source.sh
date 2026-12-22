@@ -11,6 +11,7 @@ PATCH="$HERE/../patches/duckstation-ps4.patch"
 CD_PATCH="$HERE/../patches/duckstation-ps4-cd.patch"
 MEDIA_PATCH="$HERE/../patches/duckstation-greystation-media-detect.patch"
 BRAND_PATCH="$HERE/../patches/duckstation-greystation-branding.patch"
+DISC_HOME_PATCH="$HERE/../patches/duckstation-greystation-disc-home.patch"
 
 mkdir -p "$PSB/src"
 if [ ! -d "$SRC/.git" ]; then
@@ -35,5 +36,7 @@ git -C "$SRC" apply --whitespace=nowarn "$MEDIA_PATCH"
 echo "  GreyStation: lightweight media detection patch applied"
 git -C "$SRC" apply --unidiff-zero --whitespace=nowarn "$BRAND_PATCH"
 echo "  GreyStation: product branding patch applied"
+patch -p1 --forward --batch -d "$SRC" < "$DISC_HOME_PATCH"
+echo "  GreyStation: DISC home patch applied"
 
 git -C "$SRC" diff --check
