@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "validation/greystation-ui"
+      - "feature/greystation-disc-artwork"
 
 permissions:
   contents: read
@@ -46,6 +47,11 @@ jobs:
               "save-state action": 'ImGui::Button(FSUI_CSTR("LOAD SAVE STATE")' in source,
               "settings action": 'ImGui::Button(FSUI_CSTR("OPEN SETTINGS")' in source,
               "no broken style-stack conditional": "const bool selected = (i == selected_tab);" in source,
+              "asynchronous physical disc probe": "std::async(std::launch::async" in source,
+              "disc metadata detection": "GameList::PopulateEntryFromPath(path, entry.get())" in source,
+              "existing cover lookup reused": "GameList::GetCoverImagePath(disc_entry->path" in source,
+              "disc artwork fallback": "s_fallback_disc_texture.get()" in source,
+              "physical disc direct boot": "DoStartDisc(disc_entry->path)" in source,
           }
           for label, ok in checks.items():
               print(("PASS" if ok else "FAIL") + ": " + label)
