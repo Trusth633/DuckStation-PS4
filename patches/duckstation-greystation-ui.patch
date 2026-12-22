@@ -1,0 +1,166 @@
+diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
+--- a/src/core/fullscreen_ui.cpp
++++ b/src/core/fullscreen_ui.cpp
+@@ -303,1 +303,2 @@
+ static void SwitchToLanding();
++static int s_greystation_home_tab = 0;
+@@ -1360,71 +1360,88 @@
+-void FullscreenUI::DrawLandingWindow()
+-{
+-  ImVec2 menu_pos, menu_size;
+-  DrawLandingTemplate(&menu_pos, &menu_size);
+-
+-  ImGui::PushStyleColor(ImGuiCol_Text, UIBackgroundTextColor);
+-
+-  if (BeginHorizontalMenu("landing_window", menu_pos, menu_size, 4))
+-  {
+-    ResetFocusHere();
+-
+-    if (HorizontalMenuItem(GetCachedTexture("fullscreenui/address-book-new.png"), FSUI_CSTR("Game List"),
+-                           FSUI_CSTR("Launch a game from images scanned from your game directories.")))
+-    {
+-      SwitchToGameList();
+-    }
+-
+-    if (HorizontalMenuItem(
+-          GetCachedTexture("fullscreenui/media-cdrom.png"), FSUI_CSTR("Start Game"),
+-          FSUI_CSTR("Launch a game from a file, disc, or starts the console without any disc inserted.")))
+-    {
+-      s_current_main_window = MainWindowType::StartGame;
+-      QueueResetFocus();
+-    }
+-
+-    if (HorizontalMenuItem(GetCachedTexture("fullscreenui/applications-system.png"), FSUI_CSTR("Settings"),
+-                           FSUI_CSTR("Changes settings for the application.")))
+-    {
+-      SwitchToSettings();
+-    }
+-
+-    if (HorizontalMenuItem(GetCachedTexture("fullscreenui/exit.png"), FSUI_CSTR("Exit"),
+-                           FSUI_CSTR("Return to desktop mode, or exit the application.")) ||
+-        (!AreAnyDialogsOpen() && WantsToCloseMenu()))
+-    {
+-      s_current_main_window = MainWindowType::Exit;
+-      QueueResetFocus();
+-    }
+-  }
+-  EndHorizontalMenu();
+-
+-  ImGui::PopStyleColor();
+-
+-  if (!AreAnyDialogsOpen())
+-  {
+-    if (ImGui::IsKeyPressed(ImGuiKey_GamepadStart, false) || ImGui::IsKeyPressed(ImGuiKey_F1, false))
+-      OpenAboutWindow();
+-    else if (ImGui::IsKeyPressed(ImGuiKey_NavGamepadMenu, false) || ImGui::IsKeyPressed(ImGuiKey_F3, false))
+-      DoResume();
+-    else if (ImGui::IsKeyPressed(ImGuiKey_NavGamepadInput, false) || ImGui::IsKeyPressed(ImGuiKey_F11, false))
+-      DoToggleFullscreen();
+-  }
+-
+-  if (IsGamepadInputSource())
+-  {
+-    SetFullscreenFooterText(std::array{std::make_pair(ICON_START_KEY, FSUI_VSTR("About")),
+-                                       std::make_pair(ICON_TEXT_KEY, FSUI_VSTR("Resume Last Session")),
+-                                       std::make_pair(ICON_MENU_KEY, FSUI_VSTR("Toggle Fullscreen")),
+-                                       std::make_pair(ICON_PF_XBOX_DPAD_LEFT_RIGHT, FSUI_VSTR("Navigate")),
+-                                       std::make_pair(ConfirmKeyIcon(), FSUI_VSTR("Select")),
+-                                       std::make_pair(CancelKeyIcon(), FSUI_VSTR("Exit"))});
+-  }
+-  else
+-  {
+-    SetFullscreenFooterText(std::array{
+-      std::make_pair(ICON_PF_F1, FSUI_VSTR("About")), std::make_pair(ICON_PF_F3, FSUI_VSTR("Resume Last Session")),
+-      std::make_pair(ICON_PF_F11, FSUI_VSTR("Toggle Fullscreen")),
+-      std::make_pair(ICON_PF_ARROW_LEFT ICON_PF_ARROW_RIGHT, FSUI_VSTR("Navigate")),
+-      std::make_pair(ICON_PF_ENTER, FSUI_VSTR("Select")), std::make_pair(ICON_PF_ESC, FSUI_VSTR("Exit"))});
+-  }
+-}
++void FullscreenUI::DrawLandingWindow()
++{
++  ImVec2 menu_pos, menu_size;
++  DrawLandingTemplate(&menu_pos, &menu_size);
++
++  if (!AreAnyDialogsOpen())
++  {
++    if (ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false))
++      s_greystation_home_tab = (s_greystation_home_tab + 3) % 4;
++    else if (ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false))
++      s_greystation_home_tab = (s_greystation_home_tab + 1) % 4;
++  }
++
++  if (BeginFullscreenWindow(menu_pos, menu_size, "greystation_home",
++                            ImVec4(0.035f, 0.045f, 0.065f, 1.0f)))
++  {
++    static constexpr const char* tabs[] = {"DISC", "LIBRARY", "SAVES", "SETTINGS"};
++    ImGui::SetCursorPos(LayoutScale(48.0f, 24.0f));
++    for (int i = 0; i < 4; i++)
++    {
++      if (i != 0)
++        ImGui::SameLine(0.0f, LayoutScale(12.0f));
++
++      if (i == s_greystation_home_tab)
++        ImGui::PushStyleColor(ImGuiCol_Button, UIPrimaryColor);
++
++      if (ImGui::Button(tabs[i], LayoutScale(ImVec2(190.0f, 58.0f))))
++        s_greystation_home_tab = i;
++
++      if (i == s_greystation_home_tab)
++        ImGui::PopStyleColor();
++    }
++
++    if (s_greystation_home_tab == 0)
++    {
++      ImGui::SetCursorPos(LayoutScale(70.0f, 142.0f));
++      ImGui::BeginGroup();
++      ImGui::TextUnformatted(FSUI_CSTR("DISC"));
++      ImGui::Spacing();
++      ImGui::TextWrapped(FSUI_CSTR("Your PlayStation disc will appear here."));
++      ImGui::TextWrapped(FSUI_CSTR("Game cover and disc artwork will be added in the next stage."));
++      ImGui::Spacing();
++      if (ImGui::Button(FSUI_CSTR("START GAME"), LayoutScale(ImVec2(260.0f, 66.0f))))
++      {
++        s_current_main_window = MainWindowType::StartGame;
++        QueueResetFocus();
++      }
++      ImGui::SameLine(0.0f, LayoutScale(16.0f));
++      if (ImGui::Button(FSUI_CSTR("GAME SETTINGS"), LayoutScale(ImVec2(280.0f, 66.0f))))
++        SwitchToGameSettings();
++      ImGui::EndGroup();
++    }
++  }
++  EndFullscreenWindow();
++
++  if (!AreAnyDialogsOpen())
++  {
++    if (s_greystation_home_tab == 1)
++      SwitchToGameList();
++    else if (s_greystation_home_tab == 2)
++      OpenSaveStateSelector(true);
++    else if (s_greystation_home_tab == 3)
++      SwitchToSettings();
++    else if (ImGui::IsKeyPressed(ImGuiKey_GamepadStart, false) || ImGui::IsKeyPressed(ImGuiKey_F1, false))
++      OpenAboutWindow();
++    else if (ImGui::IsKeyPressed(ImGuiKey_NavGamepadMenu, false) || ImGui::IsKeyPressed(ImGuiKey_F3, false))
++      DoResume();
++    else if (ImGui::IsKeyPressed(ImGuiKey_NavGamepadInput, false) || ImGui::IsKeyPressed(ImGuiKey_F11, false))
++      DoToggleFullscreen();
++    else if (WantsToCloseMenu())
++    {
++      s_current_main_window = MainWindowType::Exit;
++      QueueResetFocus();
++    }
++  }
++
++  if (IsGamepadInputSource())
++  {
++    SetFullscreenFooterText(std::array{std::make_pair(ICON_PF_BUTTON_L1, FSUI_VSTR("Previous category")),
++                                       std::make_pair(ICON_PF_BUTTON_R1, FSUI_VSTR("Next category")),
++                                       std::make_pair(ConfirmKeyIcon(), FSUI_VSTR("Select")),
++                                       std::make_pair(CancelKeyIcon(), FSUI_VSTR("Exit"))});
++  }
++  else
++  {
++    SetStandardSelectionFooterText(false);
++  }
++}
