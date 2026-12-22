@@ -46,10 +46,7 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +    FullscreenUI::WaitForGreyStationDiscProbe();
      if (System::IsValid())
        return;
-@@ -1357,76 +1380,231 @@
-   EndFullscreenWindow();
- }
- 
+@@ -1358,71 +1358,226 @@
 -void FullscreenUI::DrawLandingWindow()
 -{
 -  ImVec2 menu_pos, menu_size;
@@ -347,5 +344,3 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +    SetStandardSelectionFooterText(false);
 +  }
 +}
- void FullscreenUI::DrawStartGameWindow()
- {
