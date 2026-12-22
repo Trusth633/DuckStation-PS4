@@ -21,8 +21,13 @@ apply_patch() {
     echo "Checking and applying $1"
     if [ "$1" = "duckstation-greystation-disc-home.patch" ] || [ "$1" = "duckstation-greystation-media-detect.patch" ]; then
         if ! (cd "$SRC" && patch --verbose -p1 < "$patch"); then
-            echo "--- fullscreen_ui.cpp around initialization target ---"
-            nl -ba "$SRC/src/core/fullscreen_ui.cpp" | sed -n '630,660p'
+            if [ "$1" = "duckstation-greystation-disc-home.patch" ]; then
+                echo "--- fullscreen_ui.cpp around initialization target ---"
+                nl -ba "$SRC/src/core/fullscreen_ui.cpp" | sed -n '630,660p'
+            else
+                echo "--- cd_image_device.cpp around SCSI sense target ---"
+                nl -ba "$SRC/src/util/cd_image_device.cpp" | sed -n '1480,1530p'
+            fi
             return 1
         fi
     elif ! git -C "$SRC" apply --verbose "${patch_flags[@]}" "$patch"; then
