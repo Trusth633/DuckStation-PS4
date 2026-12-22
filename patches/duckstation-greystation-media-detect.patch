@@ -1,15 +1,17 @@
 diff --git a/src/util/cd_image.h b/src/util/cd_image.h
 --- a/src/util/cd_image.h
 +++ b/src/util/cd_image.h
-@@ -239,3 +239,10 @@
+@@ -239,3 +239,12 @@
    /// Returns true if the specified filename is a CD-ROM device name.
    static bool IsDeviceName(const char* filename);
 +
 +#if defined(__PS4__)
-+  /// Performs a lightweight media-presence check without opening the disc image or reading its TOC.
-+  static bool IsDeviceReady(const char* filename);
++  /// Reports optical media state without reading the TOC or disc sectors.
++  enum class DeviceMediaState : u8 { Ready, NoMedia, Changed, Unknown };
++  static DeviceMediaState GetDeviceMediaState(const char* filename);
 +#else
-+  static bool IsDeviceReady(const char* filename) { return false; }
++  enum class DeviceMediaState : u8 { Ready, NoMedia, Changed, Unknown };
++  static DeviceMediaState GetDeviceMediaState(const char* filename) { return DeviceMediaState::Unknown; }
 +#endif
  
 diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
@@ -17,19 +19,21 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +++ b/src/util/cd_image_device.cpp
 @@ -1405,1 +1405,2 @@
    bool Open(const char* filename, Error* error);
-+  static bool IsMediaReady(const char* filename);
-@@ -1413,1 +1414,2 @@
++  static CDImage::DeviceMediaState GetMediaState(const char* filename);
+@@ -1413,1 +1414,3 @@
 -  std::optional<u32> DoSCSICommand(std::span<const u8> cdb, std::span<u8> out_buffer);
 +  std::optional<u32> DoSCSICommand(std::span<const u8> cdb, std::span<u8> out_buffer,
-+                                   u32 timeout_ms = 15000, bool log_errors = true);
-@@ -1433,1 +1435,2 @@
++                                   u32 timeout_ms = 15000, bool log_errors = true,
++                                   u8* sense_key = nullptr, u8* asc = nullptr);
+@@ -1433,1 +1436,3 @@
 -std::optional<u32> CDImageDevicePS4::DoSCSICommand(std::span<const u8> cdb, std::span<u8> out_buffer)
 +std::optional<u32> CDImageDevicePS4::DoSCSICommand(std::span<const u8> cdb, std::span<u8> out_buffer,
-+                                                   u32 timeout_ms, bool log_errors)
-@@ -1448,1 +1451,1 @@
++                                                   u32 timeout_ms, bool log_errors,
++                                                   u8* sense_key, u8* asc)
+@@ -1448,1 +1453,1 @@
 -  ccb.csio.ccb_h.timeout = 15000;
 +  ccb.csio.ccb_h.timeout = timeout_ms;
-@@ -1456,6 +1459,7 @@
+@@ -1456,6 +1461,7 @@
    if (ioctl(m_pass_fd, PS4_CAM_IO_COMMAND, &ccb) != 0)
    {
      m_last_scsi_error = fmt::format("CAMIOCOMMAND ioctl failed: errno {}", errno);
@@ -38,45 +42,58 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +      Log_ErrorFmt("SCSI opcode {:02X}: {}", cdb[0], m_last_scsi_error);
      return std::nullopt;
    }
-@@ -1481,1 +1485,2 @@
+@@ -1481,1 +1487,2 @@
 -    Log_DevFmt("SCSI opcode {:02X} completed: CAM status {:X}, SCSI status {:02X}, requested {}, transferred {}, residual {}",
 +    if (log_errors)
 +      Log_DevFmt("SCSI opcode {:02X} completed: CAM status {:X}, SCSI status {:02X}, requested {}, transferred {}, residual {}",
-@@ -1502,2 +1507,4 @@
+@@ -1502,2 +1509,4 @@
 -  Log_ErrorFmt("SCSI opcode {:02X}: {}", cdb[0], m_last_scsi_error);
 -  Log_ErrorFmt("SCSI opcode {:02X} failed: CAM status {:X}, SCSI status {:02X}, residual {}, sense residual {}, autosense valid {}",
 +  if (log_errors)
 +    Log_ErrorFmt("SCSI opcode {:02X}: {}", cdb[0], m_last_scsi_error);
 +  if (log_errors)
 +    Log_ErrorFmt("SCSI opcode {:02X} failed: CAM status {:X}, SCSI status {:02X}, residual {}, sense residual {}, autosense valid {}",
-@@ -1666,4 +1673,26 @@
+@@ -1666,4 +1675,39 @@
    return Seek(1, Position{0, 0, 0});
  }
  
-+bool CDImageDevicePS4::IsMediaReady(const char* filename)
++CDImage::DeviceMediaState CDImageDevicePS4::GetMediaState(const char* filename)
 +{
 +  if (!IsPS4CDDeviceName(filename))
-+    return false;
++    return CDImage::DeviceMediaState::Unknown;
 +
-+  // Use a short-lived pass-through handle. The probe sends TEST UNIT READY only:
-+  // it does not read the TOC, select a READ CD mode, or access any disc sectors.
++  // Open a short-lived pass-through handle and issue TEST UNIT READY only.
 +  CDImageDevicePS4 probe;
 +  probe.m_cd_fd = open(filename, O_RDONLY);
 +  if (probe.m_cd_fd < 0)
-+    return false;
++    return CDImage::DeviceMediaState::Unknown;
 +
 +  std::string pass_path;
 +  probe.m_pass_fd = OpenPS4PassThrough(probe.m_cd_fd, filename, &pass_path,
 +                                       &probe.m_path_id, &probe.m_target_id, &probe.m_target_lun);
 +  if (probe.m_pass_fd < 0)
-+    return false;
++    return CDImage::DeviceMediaState::Unknown;
 +
 +  const std::array<u8, 6> ready_cdb = {0x00, 0, 0, 0, 0, 0}; // TEST UNIT READY
-+  return probe.DoSCSICommand(ready_cdb, {}, 1000, false).has_value();
++  u8 sense_key = 0;
++  u8 asc = 0;
++  if (probe.DoSCSICommand(ready_cdb, {}, 1000, false, &sense_key, &asc).has_value())
++    return CDImage::DeviceMediaState::Ready;
++
++  // Only the explicit "medium not present" sense response means NoMedia.
++  if (sense_key == 0x02 && asc == 0x3A)
++    return CDImage::DeviceMediaState::NoMedia;
++
++  // Unit Attention / medium changed: ask the launcher to identify the disc.
++  if (sense_key == 0x06 && asc == 0x28)
++    return CDImage::DeviceMediaState::Changed;
++
++  // USB/CAM errors and all other sense responses must not erase the current UI.
++  return CDImage::DeviceMediaState::Unknown;
 +}
 +
  std::optional<u32> CDImageDevicePS4::DoSCSIRead(LBA lba, SCSIReadMode read_mode)
-@@ -1793,13 +1822,18 @@
+@@ -1793,13 +1837,18 @@
  std::vector<std::pair<std::string, std::string>> CDImage::GetDeviceList()
  {
    std::vector<std::pair<std::string, std::string>> ret;
@@ -90,8 +107,8 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
    return ret;
  }
  
-+bool CDImage::IsDeviceReady(const char* filename)
++CDImage::DeviceMediaState CDImage::GetDeviceMediaState(const char* filename)
 +{
-+  return CDImageDevicePS4::IsMediaReady(filename);
++  return CDImageDevicePS4::GetMediaState(filename);
 +}
 +
