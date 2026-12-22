@@ -17,18 +17,18 @@ diff --git a/src/util/cd_image.h b/src/util/cd_image.h
 diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 --- a/src/util/cd_image_device.cpp
 +++ b/src/util/cd_image_device.cpp
-@@ -1405,2 +1405,3 @@
+@@ -1405,2 +1414,3 @@
    bool Open(const char* filename, Error* error);
 +  static CDImage::DeviceMediaState GetMediaState(const char* filename);
    bool ReadSubChannelQ(SubChannelQ* subq, const Index& index, LBA lba_in_index) override;
-@@ -1412,3 +1413,5 @@
+@@ -1412,3 +1422,5 @@
  private:
 -  std::optional<u32> DoSCSICommand(std::span<const u8> cdb, std::span<u8> out_buffer);
 +  std::optional<u32> DoSCSICommand(std::span<const u8> cdb, std::span<u8> out_buffer,
 +                                   u32 timeout_ms = 15000, bool log_errors = true,
 +                                   u8* sense_key = nullptr, u8* asc = nullptr);
    std::optional<u32> DoSCSIRead(LBA lba, SCSIReadMode read_mode);
-@@ -1432,4 +1435,10 @@
+@@ -1432,4 +1444,10 @@
  
 -std::optional<u32> CDImageDevicePS4::DoSCSICommand(std::span<const u8> cdb, std::span<u8> out_buffer)
 +std::optional<u32> CDImageDevicePS4::DoSCSICommand(std::span<const u8> cdb, std::span<u8> out_buffer,
@@ -40,12 +40,12 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +  if (asc)
 +    *asc = 0;
    if (m_pass_fd < 0 || cdb.empty() || cdb.size() > 16)
-@@ -1447,3 +1456,3 @@
+@@ -1447,3 +1465,3 @@
    ccb.csio.tag_action = PS4_MSG_SIMPLE_Q_TAG;
 -  ccb.csio.ccb_h.timeout = 15000;
 +  ccb.csio.ccb_h.timeout = timeout_ms;
    ccb.csio.data_ptr = out_buffer.empty() ? nullptr : out_buffer.data();
-@@ -1456,6 +1465,7 @@
+@@ -1456,6 +1474,7 @@
    if (ioctl(m_pass_fd, PS4_CAM_IO_COMMAND, &ccb) != 0)
    {
      m_last_scsi_error = fmt::format("CAMIOCOMMAND ioctl failed: errno {}", errno);
@@ -54,22 +54,36 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +      Log_ErrorFmt("SCSI opcode {:02X}: {}", cdb[0], m_last_scsi_error);
      return std::nullopt;
    }
-@@ -1480,4 +1490,5 @@
+@@ -1480,4 +1499,5 @@
      m_last_scsi_error.clear();
 -    Log_DevFmt("SCSI opcode {:02X} completed: CAM status {:X}, SCSI status {:02X}, requested {}, transferred {}, residual {}",
 +    if (log_errors)
 +      Log_DevFmt("SCSI opcode {:02X} completed: CAM status {:X}, SCSI status {:02X}, requested {}, transferred {}, residual {}",
                 cdb[0], status, ccb.csio.scsi_status, out_buffer.size(), transferred, ccb.csio.resid);
      return transferred;
-@@ -1494,3 +1505,7 @@
-     if (sense_size >= 14)
+@@ -1494,3 +1514,21 @@
+     if (sense_size >= 3)
      {
-+      if (sense_key)
-+        *sense_key = ccb.csio.sense_data[2] & 0x0F;
-+      if (asc)
-+        *asc = ccb.csio.sense_data[12];
++      const u8 response_code = ccb.csio.sense_data[0] & 0x7F;
++      if ((response_code == 0x70 || response_code == 0x71) && sense_size >= 14)
++      {
++        if (sense_key)
++          *sense_key = ccb.csio.sense_data[2] & 0x0F;
++        if (asc)
++          *asc = ccb.csio.sense_data[12];
++      }
++      else if (response_code == 0x72 || response_code == 0x73)
++      {
++        if (sense_key)
++          *sense_key = ccb.csio.sense_data[1] & 0x0F;
++        if (asc)
++          *asc = ccb.csio.sense_data[2];
++      }
++     }
++     if (sense_size >= 14)
++     {
        m_last_scsi_error += fmt::format(" SK={:X} ASC={:02X} ASCQ={:02X}",
-@@ -1500,6 +1515,9 @@
+@@ -1500,6 +1538,9 @@
    }
 -  Log_ErrorFmt("SCSI opcode {:02X}: {}", cdb[0], m_last_scsi_error);
 -  Log_ErrorFmt("SCSI opcode {:02X} failed: CAM status {:X}, SCSI status {:02X}, residual {}, sense residual {}, autosense valid {}",
@@ -81,7 +95,7 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
                 (status & PS4_CAM_AUTOSNS_VALID) != 0);
 +  }
    return std::nullopt;
-@@ -1666,4 +1684,44 @@
+@@ -1666,4 +1707,44 @@
    return Seek(1, Position{0, 0, 0});
  }
  
