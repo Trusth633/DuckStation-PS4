@@ -34,8 +34,8 @@ jobs:
           git -C "$SRC" apply --whitespace=nowarn "$PATCH_DIR/duckstation-ps4-cd.patch"
           git -C "$SRC" apply --check --unidiff-zero --whitespace=nowarn "$PATCH_DIR/duckstation-greystation-branding.patch"
           git -C "$SRC" apply --unidiff-zero --whitespace=nowarn "$PATCH_DIR/duckstation-greystation-branding.patch"
-          git -C "$SRC" apply --check --whitespace=nowarn "$PATCH_DIR/duckstation-greystation-ui.patch"
-          git -C "$SRC" apply --whitespace=nowarn "$PATCH_DIR/duckstation-greystation-ui.patch"
+          git -C "$SRC" apply --check --unidiff-zero --whitespace=nowarn "$PATCH_DIR/duckstation-greystation-ui.patch"
+          git -C "$SRC" apply --unidiff-zero --whitespace=nowarn "$PATCH_DIR/duckstation-greystation-ui.patch"
           git -C "$SRC" diff --check
           bash -n scripts/prepare-source.sh
           python3 - <<'PY'
