@@ -1,23 +1,26 @@
 diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 --- a/src/core/fullscreen_ui.cpp
 +++ b/src/core/fullscreen_ui.cpp
-@@ -304,1 +304,6 @@
+@@ -304,2 +304,9 @@
  static void SwitchToLanding();
-+static void RefreshDiscHome();
++static void RefreshDiscHome(bool media_ready = false);
 +static std::optional<GameList::Entry> s_disc_home_entry;
 +static std::string s_disc_home_device_path;
 +static bool s_disc_home_drive_found = false;
++static bool s_disc_home_media_ready = false;
++static bool s_disc_home_media_state_initialized = false;
++static double s_disc_home_last_probe_time = 0.0;
  static ImGuiFullscreen::FileSelectorFilters GetDiscImageFilters();
-@@ -638,2 +643,5 @@
+@@ -638,2 +645,5 @@
    if (!System::IsValid())
 +  {
      SwitchToLanding();
 +    RefreshDiscHome();
 +  }
-@@ -708,1 +716,2 @@
+@@ -708,1 +718,2 @@
    SwitchToLanding();
 +  RefreshDiscHome();
-@@ -1362,72 +1371,139 @@
+@@ -1362,72 +1373,139 @@
 -void FullscreenUI::DrawLandingWindow()
 -{
 -  ImVec2 menu_pos, menu_size;
@@ -90,21 +93,24 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 -  }
 -}
 -
-+static void RefreshDiscHome()
++static void RefreshDiscHome(bool media_ready)
 +{
 +  if (System::IsValid())
 +    return;
 +
 +  s_disc_home_entry.reset();
 +  s_disc_home_device_path.clear();
-+  s_disc_home_drive_found = false;
-+
-+  const std::vector<std::pair<std::string, std::string>> devices = CDImage::GetDeviceList();
-+  if (devices.empty())
++  s_disc_home_drive_found = CDImage::IsDeviceName("/dev/cd1");
++  s_disc_home_media_state_initialized = true;
++  s_disc_home_media_ready = media_ready;
++  if (!s_disc_home_drive_found)
 +    return;
 +
-+  s_disc_home_drive_found = true;
-+  s_disc_home_device_path = devices.front().first;
++  s_disc_home_device_path = "/dev/cd1";
++  if (!media_ready && !CDImage::IsDeviceReady(s_disc_home_device_path.c_str()))
++    return;
++
++  s_disc_home_media_ready = true;
 +
 +  GameList::Entry entry;
 +  if (GameList::PopulateEntryFromPath(s_disc_home_device_path, &entry))
@@ -185,13 +191,9 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +      ImGui::TextUnformatted(s_disc_home_drive_found ? FSUI_CSTR("NO DISC OR UNRECOGNISED DISC")
 +                                                     : FSUI_CSTR("NO OPTICAL DRIVE FOUND"));
 +      ImGui::PopFont();
-+      ImGui::TextWrapped(FSUI_CSTR("Insert an original PS1 CD, then refresh to identify it."));
++      ImGui::TextWrapped(FSUI_CSTR("Insert a PS1 CD and open then close the USB drive to identify it."));
 +    }
-+
-+    ImGui::Spacing();
-+    if (ImGui::Button(FSUI_CSTR("REFRESH"), LayoutScale(ImVec2(220.0f, 64.0f))))
-+      RefreshDiscHome();
-+
+++
 +    ImGui::EndGroup();
 +  }
 +  EndFullscreenWindow();
