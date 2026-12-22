@@ -9,6 +9,7 @@ COMMIT="a7feccf54eadf6a54bebbf90ff1b4f327716c9ec"
 PATCH="$HERE/../patches/duckstation-ps4.patch"
 CD_PATCH="$HERE/../patches/duckstation-ps4-cd.patch"
 BRAND_PATCH="$HERE/../patches/duckstation-greystation-branding.patch"
+UI_PATCH="$HERE/../patches/duckstation-greystation-disc-home.patch"
 
 mkdir -p "$PSB/src"
 if [ ! -d "$SRC/.git" ]; then
@@ -21,13 +22,14 @@ if [ "$(git -C "$SRC" rev-parse HEAD)" != "$COMMIT" ]; then
     git -C "$SRC" clean -qfd
 fi
 
-# The CD and branding patches can change independently of the main port patch.
-# Check all three against the cached source; if any differs, rebuild the patched
+# The CD, branding, and launcher patches can change independently of the main port patch.
+# Check all four against the cached source; if any differs, rebuild the patched
 # tree from the pinned upstream commit so patches are never layered incorrectly.
 if git -C "$SRC" apply --reverse --check "$PATCH" 2>/dev/null &&
    git -C "$SRC" apply --reverse --check "$CD_PATCH" 2>/dev/null &&
-   git -C "$SRC" apply --reverse --check "$BRAND_PATCH" 2>/dev/null; then
-    echo "  GreyStation: PS4, physical CD, and branding patches already applied"
+   git -C "$SRC" apply --reverse --check "$BRAND_PATCH" 2>/dev/null &&
+   git -C "$SRC" apply --reverse --check "$UI_PATCH" 2>/dev/null; then
+    echo "  GreyStation: PS4, physical CD, branding, and launcher patches already applied"
 else
     git -C "$SRC" reset -q --hard "$COMMIT"
     git -C "$SRC" clean -qfd
@@ -37,4 +39,6 @@ else
     echo "  DuckStation: PS4 physical CD patch applied"
     git -C "$SRC" apply --whitespace=nowarn "$BRAND_PATCH"
     echo "  GreyStation: product branding patch applied"
+    git -C "$SRC" apply --whitespace=nowarn "$UI_PATCH"
+    echo "  GreyStation: disc-first launcher patch applied"
 fi
