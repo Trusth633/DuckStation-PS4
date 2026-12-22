@@ -1,0 +1,54 @@
+name: Validate GreyStation patch stack
+
+on:
+  push:
+    branches:
+      - "validation/greystation-ui"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-patches:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout GreyStation repository
+        uses: actions/checkout@v4
+
+      - name: Fetch pinned DuckStation source
+        run: |
+          git clone --quiet --filter=blob:none --no-checkout https://github.com/RSDuck/duckstation.git /tmp/duckstation
+          git -C /tmp/duckstation checkout --quiet a7feccf54eadf6a54bebbf90ff1b4f327716c9ec
+
+      - name: Validate and apply patches in production order
+        run: |
+          set -euo pipefail
+          SRC=/tmp/duckstation
+          PATCH_DIR="$GITHUB_WORKSPACE/patches"
+          git -C "$SRC" apply --check --whitespace=nowarn "$PATCH_DIR/duckstation-ps4.patch"
+          git -C "$SRC" apply --whitespace=nowarn "$PATCH_DIR/duckstation-ps4.patch"
+          git -C "$SRC" apply --check --whitespace=nowarn "$PATCH_DIR/duckstation-ps4-cd.patch"
+          git -C "$SRC" apply --whitespace=nowarn "$PATCH_DIR/duckstation-ps4-cd.patch"
+          git -C "$SRC" apply --check --unidiff-zero --whitespace=nowarn "$PATCH_DIR/duckstation-greystation-branding.patch"
+          git -C "$SRC" apply --unidiff-zero --whitespace=nowarn "$PATCH_DIR/duckstation-greystation-branding.patch"
+          git -C "$SRC" apply --check --whitespace=nowarn "$PATCH_DIR/duckstation-greystation-ui.patch"
+          git -C "$SRC" apply --whitespace=nowarn "$PATCH_DIR/duckstation-greystation-ui.patch"
+          git -C "$SRC" diff --check
+          bash -n scripts/prepare-source.sh
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("/tmp/duckstation/src/core/fullscreen_ui.cpp").read_text()
+          checks = {
+              "single landing window definition": source.count("void FullscreenUI::DrawLandingWindow()") == 1,
+              "L1 navigation": "ImGuiKey_GamepadL1" in source,
+              "R1 navigation": "ImGuiKey_GamepadR1" in source,
+              "library action": 'ImGui::Button(FSUI_CSTR("OPEN LIBRARY")' in source,
+              "save-state action": 'ImGui::Button(FSUI_CSTR("LOAD SAVE STATE")' in source,
+              "settings action": 'ImGui::Button(FSUI_CSTR("OPEN SETTINGS")' in source,
+              "no broken style-stack conditional": "const bool selected = (i == selected_tab);" in source,
+          }
+          for label, ok in checks.items():
+              print(("PASS" if ok else "FAIL") + ": " + label)
+          if not all(checks.values()):
+              raise SystemExit(1)
+          PY
