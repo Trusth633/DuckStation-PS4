@@ -34,9 +34,9 @@ else
     git -C "$SRC" reset -q --hard "$COMMIT"
     git -C "$SRC" clean -qfd
     git -C "$SRC" apply --whitespace=nowarn "$PATCH"
-    echo "  DuckStation: PS4 patch applied"
+    echo "  GreyStation: PS4 patch applied"
     git -C "$SRC" apply --whitespace=nowarn "$CD_PATCH"
-    echo "  DuckStation: PS4 physical CD patch applied"
+    echo "  GreyStation: PS4 physical CD patch applied"
     git -C "$SRC" apply --whitespace=nowarn "$BRAND_PATCH"
     echo "  GreyStation: product branding patch applied"
     git -C "$SRC" apply --whitespace=nowarn "$UI_PATCH"
