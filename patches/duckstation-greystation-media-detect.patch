@@ -1,7 +1,7 @@
 diff --git a/src/util/cd_image.h b/src/util/cd_image.h
 --- a/src/util/cd_image.h
 +++ b/src/util/cd_image.h
-@@ -239,3 +239,6 @@
+@@ -239,3 +239,10 @@
    /// Returns true if the specified filename is a CD-ROM device name.
    static bool IsDeviceName(const char* filename);
 +
