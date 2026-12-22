@@ -13,7 +13,7 @@ if [ -n "${DS_VERSION:-}" ]; then
     VERSION="$DS_VERSION"
 else
     IFS=. read -r GS_MAJOR GS_MINOR GS_PATCH <<< "$RELEASE_VERSION"
-    VERSION="$(printf '%02d.%02d' "$GS_MAJOR" "$GS_PATCH")"
+    VERSION="$(printf '%02d.%02d' "$((10#$GS_MAJOR))" "$((10#$GS_PATCH))")"
 fi
 
 [ -f "$EBOOT" ] || { echo "missing $EBOOT: build first" >&2; exit 1; }
