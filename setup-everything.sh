@@ -117,7 +117,7 @@ step "8/9  Building DuckStation for PS4"
 
 step "9/9  Making the fake package (fpkg)"
 DS_VERSION="$PKG_VERSION" "$HERE/scripts/package-duckstation.sh"
-PKG="${PKG_OUT:-$HERE/out}/DuckStation-v$PKG_VERSION.pkg"
+PKG="${PKG_OUT:-$HERE/out}/GreyStation-v$PKG_VERSION.pkg"
 [ -f "$PKG" ] || fail "no package was made"
 
 if [ -n "${PS4_HOST:-}" ]; then
@@ -125,11 +125,11 @@ if [ -n "${PS4_HOST:-}" ]; then
     "$HERE/scripts/upload-to-console.sh" "$PKG"
 fi
 
-printf '\n\033[1;32mDone!\033[0m  Your package: %s\n\n' "$PKG"
+printf '\n\033[1;32mDone!\033[0m  Your GreyStation package: %s\n\n' "$PKG"
 cat <<EOF
 On the PS4:
-  /data/DuckStation/bios    your PS1 BIOS (scph5501.bin, scph1001.bin, ...)
-  /data/DuckStation/games   your games (.cue/.bin, .chd, .pbp, .iso), folders are fine
+  /data/GreyStation/bios    your PS1 BIOS (scph5501.bin, scph1001.bin, ...)
+  /data/GreyStation/games   your games (.cue/.bin, .chd, .pbp, .iso), folders are fine
   USB: /mnt/usb0/PS1 is scanned too
 L3 + R3 opens the pause menu in a game.
 EOF
