@@ -23,15 +23,15 @@ if [ "$(git -C "$SRC" rev-parse HEAD)" != "$COMMIT" ]; then
     git -C "$SRC" clean -qfd
 fi
 
-# The CD, branding, and launcher patches can change independently of the main port patch.
-# Check all four against the cached source; if any differs, rebuild the patched
+# The CD, media-detection, branding, and launcher patches can change independently of the main port patch.
+# Check all five against the cached source; if any differs, rebuild the patched
 # tree from the pinned upstream commit so patches are never layered incorrectly.
 if git -C "$SRC" apply --reverse --check "$PATCH" 2>/dev/null &&
    git -C "$SRC" apply --reverse --check "$CD_PATCH" 2>/dev/null &&
    git -C "$SRC" apply --reverse --check "$MEDIA_PATCH" 2>/dev/null &&
    git -C "$SRC" apply --reverse --check "$BRAND_PATCH" 2>/dev/null &&
    git -C "$SRC" apply --reverse --check "$UI_PATCH" 2>/dev/null; then
-    echo "  GreyStation: PS4, physical CD, branding, and launcher patches already applied"
+    echo "  GreyStation: PS4, physical CD, media detection, branding, and launcher patches already applied"
 else
     git -C "$SRC" reset -q --hard "$COMMIT"
     git -C "$SRC" clean -qfd
