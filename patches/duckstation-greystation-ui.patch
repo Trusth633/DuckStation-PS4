@@ -46,7 +46,7 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +    FullscreenUI::WaitForGreyStationDiscProbe();
      if (System::IsValid())
        return;
-@@ -1358,71 +1358,226 @@
+@@ -1358,71 +1358,209 @@
 -void FullscreenUI::DrawLandingWindow()
 -{
 -  ImVec2 menu_pos, menu_size;
