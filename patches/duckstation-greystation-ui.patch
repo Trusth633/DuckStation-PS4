@@ -249,7 +249,7 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +      {
 +        // DawnStation-inspired browser: overlapping cover/disc artwork on
 +        // the left, concise game details and a vertical action list on right.
-+        GPUTexture* const disc_art = s_fallback_disc_texture.get();
++        GPUTexture* disc_art = s_fallback_disc_texture.get();
 +        if (s_greystation_disc_entry)
 +        {
 +          const std::string disc_art_path =
