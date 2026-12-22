@@ -1,7 +1,7 @@
 diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 --- a/src/core/fullscreen_ui.cpp
 +++ b/src/core/fullscreen_ui.cpp
-@@ -304,1 +309,6 @@
+@@ -304,1 +304,6 @@
  static void SwitchToLanding();
 +static void RefreshDiscHome();
 +static std::optional<GameList::Entry> s_disc_home_entry;
