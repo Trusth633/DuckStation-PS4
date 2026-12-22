@@ -8,7 +8,7 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 --- a/src/core/fullscreen_ui.cpp
 +++ b/src/core/fullscreen_ui.cpp
-@@ -47,5 +47,11 @@
+@@ -47,5 +47,10 @@
  #include <atomic>
  #include <bitset>
 +#include <chrono>
@@ -19,7 +19,7 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
  #include <unordered_map>
  #include <utility>
  #include <vector>
-@@ -512,4 +516,21 @@
+@@ -512,4 +517,55 @@
  static std::unordered_map<std::string, std::string> s_cover_image_map;
  static std::vector<const GameList::Entry*> s_game_list_sorted_entries;
  static GameListView s_game_list_view = GameListView::Grid;
