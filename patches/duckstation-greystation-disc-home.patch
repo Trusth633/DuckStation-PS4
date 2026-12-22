@@ -17,7 +17,7 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 @@ -708,1 +716,2 @@
    SwitchToLanding();
 +  RefreshDiscHome();
-@@ -1361,72 +1361,139 @@
+@@ -1362,72 +1371,139 @@
 -void FullscreenUI::DrawLandingWindow()
 -{
 -  ImVec2 menu_pos, menu_size;
