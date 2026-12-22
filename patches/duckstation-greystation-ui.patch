@@ -1,7 +1,7 @@
 diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 --- a/src/core/fullscreen_ui.cpp
 +++ b/src/core/fullscreen_ui.cpp
-@@ -1357,77 +1357,124 @@
+@@ -1357,77 +1357,127 @@
    EndFullscreenWindow();
  }
  
@@ -101,17 +101,20 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +      if (i != 0)
 +        ImGui::SameLine(0.0f, LayoutScale(12.0f));
 +
-+      if (i == selected_tab)
++      const bool selected = (i == selected_tab);
++      if (selected)
 +        ImGui::PushStyleColor(ImGuiCol_Button, UIPrimaryColor);
 +
-+      if (ImGui::Button(tabs[i], LayoutScale(ImVec2(190.0f, 58.0f))))
++      const bool clicked = ImGui::Button(tabs[i], LayoutScale(ImVec2(190.0f, 58.0f)));
++
++      if (selected)
++        ImGui::PopStyleColor();
++
++      if (clicked)
 +      {
 +        selected_tab = i;
 +        QueueResetFocus();
 +      }
-+
-+      if (i == selected_tab)
-+        ImGui::PopStyleColor();
 +    }
 +
 +    ImGui::SetCursorPos(LayoutScale(70.0f, 142.0f));
