@@ -25,6 +25,11 @@ apply_patch() {
             nl -ba "$SRC/src/core/fullscreen_ui.cpp" | sed -n '910,928p'
             echo "--- ps4_nogui_platform.cpp around notification target ---"
             nl -ba "$SRC/src/duckstation-nogui/ps4_nogui_platform.cpp" | sed -n '24,36p'
+        elif [ "$1" = "duckstation-greystation-disc-home.patch" ]; then
+            echo "--- fullscreen_ui.cpp around initialization target ---"
+            nl -ba "$SRC/src/core/fullscreen_ui.cpp" | sed -n '630,660p'
+            echo "--- fullscreen_ui.cpp around first declaration target ---"
+            nl -ba "$SRC/src/core/fullscreen_ui.cpp" | sed -n '295,320p'
         fi
         return 1
     fi
