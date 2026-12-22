@@ -20,14 +20,14 @@ mkdir -p "$STAGE/sce_sys"
 cp "$EBOOT" "$STAGE/eboot.bin"
 cp -r "$BUILD/pkgroot/resources" "$STAGE/resources"
 python3 "$HERE/make-translations.py" "$SRC/src/duckstation-qt/translations" "$STAGE/resources/translations"
-python3 "$HERE/make-art.py" "$STAGE/sce_sys" "$SRC/data/resources/images/duck.png"
+python3 "$HERE/make-art.py" "$STAGE/sce_sys"
 echo "$VERSION" > "$STAGE/version.txt"
 cp "$SRC/LICENSE" "$STAGE/LICENSE.txt" 2>/dev/null || true
 cp /etc/ssl/certs/ca-certificates.crt "$STAGE/resources/cacert.pem"
 find "$STAGE" -type d -empty -delete
 
-PKG="$(SFO_STYLE=plain NO_RIGHT_SPRX=1 DOLPHIN_PS4_MODULES_DIR=/nonexistent "$HERE/make-pkg.sh" "$STAGE" DUCK00001 "DuckStation" "$VERSION" DUCKSTATIONPS4 "$PSB/out" | tail -1)"
-NAME="DuckStation-v$VERSION.pkg"
+PKG="$(SFO_STYLE=plain NO_RIGHT_SPRX=1 DOLPHIN_PS4_MODULES_DIR=/nonexistent "$HERE/make-pkg.sh" "$STAGE" GRYS00001 "GreyStation" "$VERSION" GREYSTATIONPS4 "$PSB/out" | tail -1)"
+NAME="GreyStation-v$VERSION.pkg"
 DEST="${PKG_OUT:-$HERE/../out}"
 mkdir -p "$DEST"
 mv -f "$PKG" "$DEST/$NAME" && sync
