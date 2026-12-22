@@ -33,7 +33,7 @@ git -C "$SRC" apply --whitespace=nowarn "$CD_PATCH"
 echo "  GreyStation: PS4 physical CD patch applied"
 git -C "$SRC" apply --unidiff-zero --whitespace=nowarn "$BRAND_PATCH"
 echo "  GreyStation: product branding patch applied"
-git -C "$SRC" apply --whitespace=nowarn "$UI_PATCH"
+git -C "$SRC" apply --unidiff-zero --whitespace=nowarn "$UI_PATCH"
 echo "  GreyStation: simplified controller UI patch applied"
 
 git -C "$SRC" diff --check
