@@ -1,0 +1,232 @@
+diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
+--- a/src/core/fullscreen_ui.cpp
++++ b/src/core/fullscreen_ui.cpp
+@@ -303,1 +303,6 @@
+ static void SwitchToLanding();
++static void RefreshDiscHome();
++static std::optional<GameList::Entry> s_disc_home_entry;
++static std::string s_disc_home_device_path;
++static bool s_disc_home_drive_found = false;
+ static ImGuiFullscreen::FileSelectorFilters GetDiscImageFilters();
+@@ -636,2 +641,5 @@
+   if (!System::IsValid())
++  {
+     SwitchToLanding();
++    RefreshDiscHome();
++  }
+@@ -706,1 +713,2 @@
+   SwitchToLanding();
++  RefreshDiscHome();
+@@ -1361,72 +1361,139 @@
+-void FullscreenUI::DrawLandingWindow()
+-{
+-  ImVec2 menu_pos, menu_size;
+-  DrawLandingTemplate(&menu_pos, &menu_size);
+-
+-  ImGui::PushStyleColor(ImGuiCol_Text, UIBackgroundTextColor);
+-
+-  if (BeginHorizontalMenu("landing_window", menu_pos, menu_size, 4))
+-  {
+-    ResetFocusHere();
+-
+-    if (HorizontalMenuItem(GetCachedTexture("fullscreenui/address-book-new.png"), FSUI_CSTR("Game List"),
+-                           FSUI_CSTR("Launch a game from images scanned from your game directories.")))
+-    {
+-      SwitchToGameList();
+-    }
+-
+-    if (HorizontalMenuItem(
+-          GetCachedTexture("fullscreenui/media-cdrom.png"), FSUI_CSTR("Start Game"),
+-          FSUI_CSTR("Launch a game from a file, disc, or starts the console without any disc inserted.")))
+-    {
+-      s_current_main_window = MainWindowType::StartGame;
+-      QueueResetFocus();
+-    }
+-
+-    if (HorizontalMenuItem(GetCachedTexture("fullscreenui/applications-system.png"), FSUI_CSTR("Settings"),
+-                           FSUI_CSTR("Changes settings for the application.")))
+-    {
+-      SwitchToSettings();
+-    }
+-
+-    if (HorizontalMenuItem(GetCachedTexture("fullscreenui/exit.png"), FSUI_CSTR("Exit"),
+-                           FSUI_CSTR("Return to desktop mode, or exit the application.")) ||
+-        (!AreAnyDialogsOpen() && WantsToCloseMenu()))
+-    {
+-      s_current_main_window = MainWindowType::Exit;
+-      QueueResetFocus();
+-    }
+-  }
+-  EndHorizontalMenu();
+-
+-  ImGui::PopStyleColor();
+-
+-  if (!AreAnyDialogsOpen())
+-  {
+-    if (ImGui::IsKeyPressed(ImGuiKey_GamepadStart, false) || ImGui::IsKeyPressed(ImGuiKey_F1, false))
+-      OpenAboutWindow();
+-    else if (ImGui::IsKeyPressed(ImGuiKey_NavGamepadMenu, false) || ImGui::IsKeyPressed(ImGuiKey_F3, false))
+-      DoResume();
+-    else if (ImGui::IsKeyPressed(ImGuiKey_NavGamepadInput, false) || ImGui::IsKeyPressed(ImGuiKey_F11, false))
+-      DoToggleFullscreen();
+-  }
+-
+-  if (IsGamepadInputSource())
+-  {
+-    SetFullscreenFooterText(std::array{std::make_pair(ICON_START_KEY, FSUI_VSTR("About")),
+-                                       std::make_pair(ICON_TEXT_KEY, FSUI_VSTR("Resume Last Session")),
+-                                       std::make_pair(ICON_MENU_KEY, FSUI_VSTR("Toggle Fullscreen")),
+-                                       std::make_pair(ICON_PF_XBOX_DPAD_LEFT_RIGHT, FSUI_VSTR("Navigate")),
+-                                       std::make_pair(ConfirmKeyIcon(), FSUI_VSTR("Select")),
+-                                       std::make_pair(CancelKeyIcon(), FSUI_VSTR("Exit"))});
+-  }
+-  else
+-  {
+-    SetFullscreenFooterText(std::array{
+-      std::make_pair(ICON_PF_F1, FSUI_VSTR("About")), std::make_pair(ICON_PF_F3, FSUI_VSTR("Resume Last Session")),
+-      std::make_pair(ICON_PF_F11, FSUI_VSTR("Toggle Fullscreen")),
+-      std::make_pair(ICON_PF_ARROW_LEFT ICON_PF_ARROW_RIGHT, FSUI_VSTR("Navigate")),
+-      std::make_pair(ICON_PF_ENTER, FSUI_VSTR("Select")), std::make_pair(ICON_PF_ESC, FSUI_VSTR("Exit"))});
+-  }
+-}
+-
++static void RefreshDiscHome()
++{
++  if (System::IsValid())
++    return;
++
++  s_disc_home_entry.reset();
++  s_disc_home_device_path.clear();
++  s_disc_home_drive_found = false;
++
++  const std::vector<std::pair<std::string, std::string>> devices = CDImage::GetDeviceList();
++  if (devices.empty())
++    return;
++
++  s_disc_home_drive_found = true;
++  s_disc_home_device_path = devices.front().first;
++
++  GameList::Entry entry;
++  if (GameList::PopulateEntryFromPath(s_disc_home_device_path, &entry))
++    s_disc_home_entry = std::move(entry);
++
++  // The drive path is reused after disc swaps, so discard the old cover-path entry.
++  s_cover_image_map.erase(s_disc_home_device_path);
++}
++
++void FullscreenUI::DrawLandingWindow()
++{
++  ImVec2 menu_pos, menu_size;
++  DrawLandingTemplate(&menu_pos, &menu_size);
++
++  if (BeginFullscreenWindow(menu_pos, menu_size, "greystation_disc_home",
++                            ImVec4(0.035f, 0.045f, 0.065f, 1.0f)))
++  {
++    ResetFocusHere();
++    ImGui::SetCursorPos(LayoutScale(48.0f, 22.0f));
++
++    if (ImGui::Button(FSUI_CSTR("DISC"), LayoutScale(ImVec2(150.0f, 54.0f))))
++    {
++    }
++    ImGui::SameLine(0.0f, LayoutScale(12.0f));
++    if (ImGui::Button(FSUI_CSTR("LIBRARY"), LayoutScale(ImVec2(170.0f, 54.0f))))
++      SwitchToGameList();
++    ImGui::SameLine(0.0f, LayoutScale(12.0f));
++    if (ImGui::Button(FSUI_CSTR("SAVES"), LayoutScale(ImVec2(150.0f, 54.0f))))
++      OpenSaveStateSelector(true);
++    ImGui::SameLine(0.0f, LayoutScale(12.0f));
++    if (ImGui::Button(FSUI_CSTR("SYSTEM"), LayoutScale(ImVec2(150.0f, 54.0f))))
++      SwitchToSettings();
++
++    ImGui::SetCursorPos(LayoutScale(64.0f, 132.0f));
++
++    GPUTexture* cover_texture =
++      s_disc_home_entry ? GetGameListCover(&*s_disc_home_entry) : s_fallback_disc_texture.get();
++    if (cover_texture)
++      ImGui::Image(cover_texture, LayoutScale(ImVec2(300.0f, 420.0f)));
++
++    ImGui::SameLine(0.0f, LayoutScale(58.0f));
++    ImGui::BeginGroup();
++
++    if (s_disc_home_entry)
++    {
++      ImGui::TextUnformatted(FSUI_CSTR("DISC IN DRIVE"));
++
++      ImGui::PushFont(g_large_font);
++      ImGui::TextWrapped("%s", s_disc_home_entry->title.c_str());
++      ImGui::PopFont();
++
++      if (!s_disc_home_entry->serial.empty())
++        ImGui::Text("Serial: %s", s_disc_home_entry->serial.c_str());
++      ImGui::Text("Region: %s", Settings::GetDiscRegionDisplayName(s_disc_home_entry->region));
++
++      ImGui::Spacing();
++      GPUTexture* disc_texture = s_fallback_disc_texture.get();
++      if (!s_disc_home_entry->serial.empty())
++      {
++        const std::string disc_art_path =
++          fmt::format("/data/GreyStation/discart/{}.png", s_disc_home_entry->serial);
++        if (GPUTexture* custom_disc_texture = GetCachedTextureAsync(disc_art_path.c_str()))
++          disc_texture = custom_disc_texture;
++      }
++      if (disc_texture)
++        ImGui::Image(disc_texture, LayoutScale(ImVec2(190.0f, 190.0f)));
++
++      ImGui::Spacing();
++      if (ImGui::Button(FSUI_CSTR("PLAY"), LayoutScale(ImVec2(220.0f, 64.0f))))
++        DoStartDisc(s_disc_home_device_path);
++      ImGui::SameLine(0.0f, LayoutScale(14.0f));
++      if (ImGui::Button(FSUI_CSTR("GAME SETTINGS"), LayoutScale(ImVec2(280.0f, 64.0f))))
++        SwitchToGameSettings(&*s_disc_home_entry);
++    }
++    else
++    {
++      ImGui::PushFont(g_large_font);
++      ImGui::TextUnformatted(s_disc_home_drive_found ? FSUI_CSTR("DISC NOT RECOGNISED")
++                                                     : FSUI_CSTR("NO OPTICAL DRIVE FOUND"));
++      ImGui::PopFont();
++      ImGui::TextWrapped(FSUI_CSTR("Insert an original PS1 CD, then refresh to identify it."));
++    }
++
++    ImGui::Spacing();
++    if (ImGui::Button(FSUI_CSTR("REFRESH"), LayoutScale(ImVec2(220.0f, 64.0f))))
++      RefreshDiscHome();
++
++    ImGui::EndGroup();
++  }
++  EndFullscreenWindow();
++
++  if (!AreAnyDialogsOpen())
++  {
++    if (ImGui::IsKeyPressed(ImGuiKey_GamepadStart, false) || ImGui::IsKeyPressed(ImGuiKey_F1, false))
++      OpenAboutWindow();
++    else if (ImGui::IsKeyPressed(ImGuiKey_NavGamepadMenu, false) || ImGui::IsKeyPressed(ImGuiKey_F3, false))
++      DoResume();
++    else if (ImGui::IsKeyPressed(ImGuiKey_NavGamepadInput, false) || ImGui::IsKeyPressed(ImGuiKey_F11, false))
++      DoToggleFullscreen();
++    else if (WantsToCloseMenu())
++    {
++      s_current_main_window = MainWindowType::Exit;
++      QueueResetFocus();
++    }
++  }
++
++  if (IsGamepadInputSource())
++  {
++    SetFullscreenFooterText(std::array{std::make_pair(ICON_START_KEY, FSUI_VSTR("About")),
++                                       std::make_pair(ICON_TEXT_KEY, FSUI_VSTR("Resume Last Session")),
++                                       std::make_pair(ICON_MENU_KEY, FSUI_VSTR("Toggle Fullscreen")),
++                                       std::make_pair(ICON_PF_XBOX_DPAD_UP_DOWN, FSUI_VSTR("Navigate")),
++                                       std::make_pair(ConfirmKeyIcon(), FSUI_VSTR("Select")),
++                                       std::make_pair(CancelKeyIcon(), FSUI_VSTR("Exit"))});
++  }
++  else
++  {
++    SetFullscreenFooterText(std::array{
++      std::make_pair(ICON_PF_F1, FSUI_VSTR("About")), std::make_pair(ICON_PF_F3, FSUI_VSTR("Resume Last Session")),
++      std::make_pair(ICON_PF_F11, FSUI_VSTR("Toggle Fullscreen")),
++      std::make_pair(ICON_PF_ARROW_UP ICON_PF_ARROW_DOWN, FSUI_VSTR("Navigate")),
++      std::make_pair(ICON_PF_ENTER, FSUI_VSTR("Select")), std::make_pair(ICON_PF_ESC, FSUI_VSTR("Exit"))});
++  }
++}
++
