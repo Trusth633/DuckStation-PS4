@@ -2,9 +2,9 @@
 
 **PS4 port by Neoma** ([NeomaMonroy](https://github.com/NeomaMonroy))
 
-An unofficial PS4 build of [DuckStation](https://github.com/stenzek/duckstation) PlayStation 1 emulator to jailbroken PS4 consoles
+GreyStation is an unofficial PS4 build based on the open-source [DuckStation](https://github.com/stenzek/duckstation) PlayStation 1 emulator for jailbroken PS4 consoles
 running **GoldHEN**. It is built from [RSDuck's Switch fork](https://github.com/RSDuck/duckstation) (GPL-3.0) and
-runs GreyStation's Big Picture interface full screen at 1920x1080.
+runs a fullscreen, controller-friendly interface at 1920x1080.
 
 **Status:** runs on PS4 hardware. Games play at full speed with the Vulkan hardware renderer.
 
@@ -32,7 +32,7 @@ Open the **Releases** page on the right of this page and download **`GreyStation
 
 ## Setting up the console
 
-The first start creates `/data/GreyStation` on the PS4. Put your files there over FTP (GoldHEN's FTP server, port
+GreyStation installs as a separate PS4 application with its own Title ID (`GRYS00001`), so it can coexist with the original DuckStation installation. It does not replace or delete DuckStation. GreyStation stores its own settings and files in `/data/GreyStation`, separate from `/data/DuckStation`. Copy your BIOS and games into the GreyStation folders if you want to use the same files. The first start creates `/data/GreyStation` on the PS4. Put your files there over FTP (GoldHEN's FTP server, port
 2121) or with a file manager.
 
 | What | Where |
@@ -43,7 +43,7 @@ The first start creates `/data/GreyStation` on the PS4. Put your files there ove
 | Settings | `/data/GreyStation/settings.ini` |
 | Per-game settings | `/data/GreyStation/gamesettings/` |
 | Memory cards / save states | `/data/GreyStation/memcards/`, `/data/GreyStation/savestates/` |
-| Logs | `/data/GreyStation/duckstation.log` and `ps4.log`, crashes in `crash.log`, freezes in `freeze.log` |
+| Logs | `/data/GreyStation/greystation.log` and `ps4.log`, crashes in `crash.log`, freezes in `freeze.log` |
 
 **Controls:** the PS4 buttons match the PS1 ones. Options = Start, touch pad click = Select. **L3 + R3** opens
 GreyStation's menu in a game (settings, save states, quit).
