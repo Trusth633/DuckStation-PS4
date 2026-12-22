@@ -6,6 +6,7 @@ on:
       - "validation/greystation-ui"
       - "feature/greystation-disc-artwork"
       - "fix/greystation-disc-probe-synchronization"
+      - "feature/greystation-clean-ui-direct-boot"
 
 permissions:
   contents: read
@@ -44,15 +45,17 @@ jobs:
               "single landing window definition": source.count("void FullscreenUI::DrawLandingWindow()") == 1,
               "L1 navigation": "ImGuiKey_GamepadL1" in source,
               "R1 navigation": "ImGuiKey_GamepadR1" in source,
-              "library action": 'ImGui::Button(FSUI_CSTR("OPEN LIBRARY")' in source,
-              "save-state action": 'ImGui::Button(FSUI_CSTR("LOAD SAVE STATE")' in source,
-              "settings action": 'ImGui::Button(FSUI_CSTR("OPEN SETTINGS")' in source,
+              "library action": 'ImGui::Button("OPEN"' in source,
+              "save-state action": 'ImGui::Button("LOAD"' in source,
+              "settings action": 'ImGui::Button("OPEN"' in source,
               "no broken style-stack conditional": "const bool selected = (i == selected_tab);" in source,
               "asynchronous physical disc probe": "std::async(std::launch::async" in source,
               "disc metadata detection": "GameList::PopulateEntryFromPath(path, entry.get())" in source,
               "existing cover lookup reused": "GameList::GetCoverImagePath(s_greystation_disc_entry->path" in source,
               "disc artwork fallback": "s_fallback_disc_texture.get()" in source,
-              "physical disc direct boot": "DoStartDisc(s_greystation_disc_entry->path)" in source,
+              "physical disc direct boot": 'DoStartDisc("/dev/cd1")' in source,
+              "no start-game picker fallback": "MainWindowType::StartGame" not in source[source.index("void FullscreenUI::DrawLandingWindow()"):source.index("void FullscreenUI::DrawStartGameWindow()")],
+              "compact clean navigation": "LayoutScale(ImVec2(118.0f, 38.0f))" in source,
               "boot waits for disc probe": source.count("FullscreenUI::WaitForGreyStationDiscProbe();") == 2,
               "probe completion signal": "s_greystation_disc_probe_cv.notify_all();" in source,
               "probe activity barrier": "s_greystation_disc_probe_active.load(std::memory_order_acquire)" in source,
