@@ -49,7 +49,11 @@ jobs:
           ./setup-everything.sh
           PKG="$(find out -maxdepth 1 -type f -name '*.pkg' -print -quit)"
           test -n "$PKG"
-          mv "$PKG" "out/GreyStation-v${GREYSTATION_VERSION}-build-${GITHUB_RUN_NUMBER}-CAM-ABI.pkg"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]] || [ -n "${{ inputs.version }}" ]; then
+            mv "$PKG" "out/GreyStation-v${GREYSTATION_VERSION}.pkg"
+          else
+            mv "$PKG" "out/GreyStation-v${GREYSTATION_VERSION}-build-${GITHUB_RUN_NUMBER}-CAM-ABI.pkg"
+          fi
 
       - name: Keep the build logs
         if: always()
