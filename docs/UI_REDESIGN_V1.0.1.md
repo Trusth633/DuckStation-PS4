@@ -40,13 +40,13 @@ The DISC page is not the library. It represents the actual disc currently insert
 - PLAY must boot the exact detected `/dev/cdN` device path. It must not launch a library copy, create an ISO/BIN/CHD, or preload the entire disc.
 - If no disc is identified, show "NO DISC OR UNRECOGNISED DISC", a short connection hint, and no PLAY action. If no optical device exists, show "NO OPTICAL DRIVE FOUND".
 - If a disc is readable but not identified, show generic PS1 cover/disc artwork and only reliable metadata. Never guess artwork from a partial title or serial.
-- Do not show a manual REFRESH button. While the launcher is idle, poll `/dev/cd1` with a short-timeout SCSI TEST UNIT READY probe. When the drive transitions from not-ready (tray open/no media) to ready (disc inserted and tray closed), perform one full metadata scan and update the title, serial, region, cover, and disc art.
+- Do not show a manual REFRESH button. While the launcher is idle, on every launcher screen (DISC, LIBRARY, SAVES, and SYSTEM), poll `/dev/cd1` with a short-timeout SCSI TEST UNIT READY probe. When the drive transitions from not-ready (tray open/no media) to ready (disc inserted and tray closed), perform one full metadata scan and update the title, serial, region, cover, and disc art.
 
 ## Automatic disc-change detection
 
 - The USB optical drive is `/dev/cd1`. Never select `devices.front()` or assume `/dev/cd0`.
-- While the launcher is idle, check media readiness approximately once per second using a short-timeout SCSI TEST UNIT READY command through the existing CAM pass-through path.
-- The readiness probe must use a short-lived descriptor and must not read the TOC, select a READ CD mode, or access disc sectors. Its command timeout is 1000 ms.
+- While the launcher is idle, regardless of which launcher tab/window is open, check media readiness approximately once per second using a short-timeout SCSI TEST UNIT READY command through the existing CAM pass-through path.
+- The readiness probe detects the drive's not-ready/ready transition (including the media-change response after a fast tray open/close) and must use a short-lived descriptor and must not read the TOC, select a READ CD mode, or access disc sectors. Its command timeout is 1000 ms.
 - **Do not call `GameList::PopulateEntryFromPath()` on every polling tick.** Call it only after the readiness state changes from not-ready to ready, and at startup/return from gameplay.
 - When the tray is opened or media is removed, clear the displayed game and artwork. When a new disc is inserted and the tray is closed, identify it once and update title, serial, region, cover, and disc art automatically.
 - Do not poll or reopen the optical drive during active gameplay. When a game shuts down and the launcher returns, force a fresh scan immediately.
