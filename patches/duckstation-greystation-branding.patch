@@ -1,6 +1,9 @@
 diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 --- a/src/core/fullscreen_ui.cpp
 +++ b/src/core/fullscreen_ui.cpp
+@@ -920,1 +920,1 @@
+-  s_app_icon_texture = LoadTexture("images/duck.png");
++  s_app_icon_texture = LoadTexture("images/greystation.png");
 @@ -1315,1 +1315,1 @@
 -                  ImGui::GetColorU32(ImGuiCol_Text), "DuckStation");
 +                  ImGui::GetColorU32(ImGuiCol_Text), "GreyStation");
