@@ -39,7 +39,7 @@ extern "C" void ps4_dump_thread_stacks(const char* path, const char* reason);
 extern "C" int __real_pthread_create(pthread_t*, const pthread_attr_t*, void* (*)(void*), void*);
 
 namespace {
-constexpr const char* kDataDir = "/data/DuckStation";
+constexpr const char* kDataDir = "/data/GreyStation";
 std::atomic<const char*> g_dataDir{nullptr};
 int g_dataMoved = 0;
 char g_crashLogPath[64];
