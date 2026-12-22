@@ -27,7 +27,7 @@ packages.
 
 ## Download
 
-Open the **Releases** page on the right of this page and download **`GreyStation-vXX.YY.pkg`**. Copy it to a USB drive
+Open the **Releases** page on the right of this page and download **`GreyStation-v1.0.1.pkg`**. Copy it to a USB drive
 (exFAT) and install it with GoldHEN's **Package Installer**.
 
 ## Setting up the console
@@ -77,10 +77,10 @@ GitHub builds the package for you. Nothing is installed on your PC.
 2. Pick **Build PS4 package** on the left, then **Run workflow > Run workflow**.
 3. Wait for the green check mark. The first build takes 2 to 3 hours, because it also builds the PS4 toolchain.
    Later builds reuse the toolchain and are much faster.
-4. Open the finished run and download **GreyStation-PS4-pkg** under **Artifacts**. It's a ZIP with the `.pkg` inside.
+4. Open the finished run and download **GreyStation-PS4-v1.0.1-build** under **Artifacts**. It's a ZIP with the `.pkg` inside.
 
 To publish a release, type a version such as `00.04` in the **Version** box before clicking the green
-**Run workflow** button. The package is attached to a new release automatically, as `GreyStation-v00.04.pkg`.
+**Run workflow** button. The package is attached to a new release automatically, as `GreyStation-v1.0.1.pkg`.
 
 To build from your own copy, click **Fork** at the top of this page first, then run the steps above on your fork.
 
@@ -110,7 +110,7 @@ The build runs inside Ubuntu on Windows (WSL 2). Windows 10 (2004 or newer) or W
    ./setup-everything.sh
    ```
 
-5. When it finishes, run `explorer.exe out` to open the folder with **`GreyStation-vXX.YY.pkg`** in Windows.
+5. When it finishes, run `explorer.exe out` to open the folder with **`GreyStation-v1.0.1.pkg`** in Windows.
 
 If the build runs out of memory, create `C:\Users\<you>\.wslconfig` with these lines, run `wsl --shutdown` in
 PowerShell, and open Ubuntu again (add `JOBS=4` in front of the build command too):
@@ -134,7 +134,7 @@ The first run installs or builds whatever is missing.
 
 ```bash
 cd ~/greystation-ps4
-./setup-everything.sh                               # makes out/GreyStation-vXX.YY.pkg
+./setup-everything.sh                               # makes out/GreyStation-v1.0.1.pkg
 PKG_OUT=/media/$USER/USB ./setup-everything.sh      # put the .pkg somewhere else
 PS4_HOST=<your PS4's IP> ./setup-everything.sh      # also send it to the PS4 over Wi-Fi
 ```
