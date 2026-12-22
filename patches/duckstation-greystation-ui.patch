@@ -173,7 +173,7 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +      }
 +      else
 +      {
-+        // Probe every optical device. The PS4 can expose an empty drive as
++        // Probe every optical device in a deterministic order. The PS4 can expose an empty drive as
 +        // /dev/cd0 while the inserted disc is available on /dev/cd1.
 +        std::vector<std::string> paths;
 +        paths.reserve(devices.size());
