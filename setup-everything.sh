@@ -6,6 +6,7 @@ export PSB="$PS4_BUILD_ROOT"
 export PS4_SYSROOT="$PS4_BUILD_ROOT/sysroot"
 export OPENORBIS="${OPENORBIS:-/opt/pacbrew/ps4/openorbis}"
 PKG_VERSION="${DS_VERSION:-00.05}"
+GREYSTATION_VERSION="${GREYSTATION_VERSION:-1.0.1}"
 
 step() { printf '\n\033[1;32m==> %s\033[0m\n' "$*"; }
 note() { printf '    %s\n' "$*"; }
@@ -117,7 +118,7 @@ step "8/9  Building DuckStation for PS4"
 
 step "9/9  Making the fake package (fpkg)"
 DS_VERSION="$PKG_VERSION" "$HERE/scripts/package-duckstation.sh"
-PKG="${PKG_OUT:-$HERE/out}/GreyStation-v$PKG_VERSION.pkg"
+PKG="${PKG_OUT:-$HERE/out}/GreyStation-v$GREYSTATION_VERSION.pkg"
 [ -f "$PKG" ] || fail "no package was made"
 
 if [ -n "${PS4_HOST:-}" ]; then
