@@ -33,6 +33,6 @@ mkdir -p "$DEST"
 mv -f "$PKG" "$DEST/$NAME" && sync
 
 mkdir -p "$PSB/oelf"
-cp "$BUILD/src/duckstation-nogui/duckstation-nogui_eboot/duckstation-nogui.oelf" "$PSB/oelf/duckstation-v$VERSION.oelf" 2>/dev/null || true
-cp "$ELF" "$PSB/oelf/duckstation-v$VERSION.elf"
+cp "$BUILD/src/duckstation-nogui/duckstation-nogui_eboot/duckstation-nogui.oelf" "$PSB/oelf/greystation-v$VERSION.oelf" 2>/dev/null || true
+cp "$ELF" "$PSB/oelf/greystation-v$VERSION.elf"
 echo "package: $DEST/$NAME"
