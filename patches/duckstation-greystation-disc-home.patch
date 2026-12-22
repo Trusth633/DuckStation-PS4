@@ -1,9 +1,8 @@
 diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 --- a/src/core/fullscreen_ui.cpp
 +++ b/src/core/fullscreen_ui.cpp
-@@ -304,2 +304,12 @@
+@@ -304,2 +304,11 @@
  static void SwitchToLanding();
-+{
 +static void RefreshDiscHome(bool media_ready = false);
 +static void PollDiscHomeMedia();
 +static std::optional<GameList::Entry> s_disc_home_entry;
