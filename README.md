@@ -38,6 +38,7 @@ GreyStation installs as a separate PS4 application with its own Title ID (`GRYS0
 | What | Where |
 |---|---|
 | PS1 BIOS (`scph5501.bin`, `scph1001.bin`, `scph101.bin`, ...) | `/data/GreyStation/bios/` |
+| Optional disc artwork (`SCUS-94227.png`, etc.) | `/data/GreyStation/discart/` (named with the disc serial) |
 | Games (folders are fine) | `/data/GreyStation/games/` |
 | Games on a USB drive | `PS1` folder on the drive (`/mnt/usb0/PS1`, `/mnt/usb1/PS1`) |
 | Settings | `/data/GreyStation/settings.ini` |
