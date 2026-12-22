@@ -1,17 +1,25 @@
 diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 --- a/src/core/fullscreen_ui.cpp
 +++ b/src/core/fullscreen_ui.cpp
-@@ -47,5 +47,9 @@
+@@ -27,1 +27,2 @@
+ #include "util/input_manager.h"
++#include "util/http_downloader.h"
+
+diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
+--- a/src/core/fullscreen_ui.cpp
++++ b/src/core/fullscreen_ui.cpp
+@@ -47,5 +47,10 @@
  #include <atomic>
  #include <bitset>
 +#include <chrono>
++#include <ctime>
 +#include <condition_variable>
 +#include <future>
 +#include <mutex>
  #include <unordered_map>
  #include <utility>
  #include <vector>
-@@ -512,4 +516,21 @@
+@@ -512,4 +517,55 @@
  static std::unordered_map<std::string, std::string> s_cover_image_map;
  static std::vector<const GameList::Entry*> s_game_list_sorted_entries;
  static GameListView s_game_list_view = GameListView::Grid;
@@ -23,6 +31,10 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +static std::atomic<bool> s_greystation_disc_probe_active{false};
 +static std::mutex s_greystation_disc_probe_mutex;
 +static std::condition_variable s_greystation_disc_probe_cv;
++static std::future<bool> s_greystation_disc_cover_download;
++static std::future<bool> s_greystation_library_cover_download;
++static std::string s_greystation_cover_attempted_serial;
++static bool s_greystation_library_cover_download_started = false;
 +
 +static void WaitForGreyStationDiscProbe()
 +{
@@ -30,6 +42,36 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +  s_greystation_disc_probe_cv.wait(lock, []() {
 +    return !s_greystation_disc_probe_active.load(std::memory_order_acquire);
 +  });
++}
++
++static bool DownloadGreyStationDiscCover(const std::string& serial)
++{
++  if (serial.empty())
++    return false;
++
++  const std::string cover_path = Path::Combine(EmuFolders::Covers, serial + ".jpg");
++  if (FileSystem::FileExists(cover_path.c_str()))
++    return true;
++
++  if (!FileSystem::EnsureDirectoryExists(EmuFolders::Covers.c_str(), true))
++    return false;
++
++  std::unique_ptr<HTTPDownloader> downloader(HTTPDownloader::Create(Host::GetHTTPUserAgent()));
++  if (!downloader)
++    return false;
++
++  std::atomic<bool> saved{false};
++  const std::string url = fmt::format(
++    "https://raw.githubusercontent.com/xlenore/psx-covers/main/covers/default/{}.jpg", Path::URLEncode(serial));
++  downloader->CreateRequest(url, [&saved, cover_path](s32 status_code, const std::string& content_type,
++                                                       HTTPDownloader::Request::Data data) {
++    if (status_code != HTTPDownloader::HTTP_STATUS_OK || data.empty())
++      return;
++    saved.store(FileSystem::WriteBinaryFile(cover_path.c_str(), data.data(), data.size()),
++                std::memory_order_release);
++  });
++  downloader->WaitForAllRequests();
++  return saved.load(std::memory_order_acquire);
 +}
 +
  } // namespace FullscreenUI
@@ -46,7 +88,7 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +    FullscreenUI::WaitForGreyStationDiscProbe();
      if (System::IsValid())
        return;
-@@ -1358,71 +1358,245 @@
+@@ -1358,71 +1358,332 @@
 -void FullscreenUI::DrawLandingWindow()
 -{
 -  ImVec2 menu_pos, menu_size;
@@ -121,9 +163,10 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +void FullscreenUI::DrawLandingWindow()
 +{
 +  static int selected_tab = 0;
-+  static constexpr const char* tabs[] = {"DISC", "LIBRARY", "SAVES", "SETTINGS"};
++  static int selected_action = 0;
++  static constexpr const char* page_titles[] = {"Browser", "Library", "Saves", "Settings"};
 +
-+  // Read disc metadata away from the render thread.
++  // Read physical-disc metadata away from the render thread.
 +  if (!System::IsValid())
 +  {
 +    const auto now = std::chrono::steady_clock::now();
@@ -154,8 +197,8 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +        {
 +          s_greystation_disc_device_path.clear();
 +          s_greystation_disc_status = "NO PLAYSTATION DISC";
++          s_greystation_cover_attempted_serial.clear();
 +        }
-+
 +        s_greystation_next_disc_probe = now + std::chrono::seconds(5);
 +      }
 +    }
@@ -173,8 +216,6 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +      }
 +      else
 +      {
-+        // Probe every optical device in a deterministic order. The PS4 can expose an empty drive as
-+        // /dev/cd0 while the inserted disc is available on /dev/cd1.
 +        std::vector<std::string> paths;
 +        paths.reserve(devices.size());
 +        for (const auto& device : devices)
@@ -206,6 +247,41 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +    }
 +  }
 +
++  // Download library covers in the background. This never participates in the CD boot barrier.
++  if (GameList::IsGameListLoaded() && !s_greystation_library_cover_download_started)
++  {
++    s_greystation_library_cover_download_started = true;
++    s_greystation_library_cover_download = std::async(std::launch::async, []() {
++      return GameList::DownloadCovers(
++        {"https://raw.githubusercontent.com/xlenore/psx-covers/main/covers/default/${serial}.jpg"}, true);
++    });
++  }
++  if (s_greystation_library_cover_download.valid() &&
++      s_greystation_library_cover_download.wait_for(std::chrono::milliseconds(0)) == std::future_status::ready)
++  {
++    s_greystation_library_cover_download.get();
++    s_cover_image_map.clear();
++  }
++
++  // The physical disc is not a normal game-list entry, so download its serial cover separately.
++  if (s_greystation_disc_entry && !s_greystation_disc_entry->serial.empty() &&
++      s_greystation_cover_attempted_serial != s_greystation_disc_entry->serial &&
++      !s_greystation_disc_cover_download.valid())
++  {
++    const std::string serial = s_greystation_disc_entry->serial;
++    s_greystation_cover_attempted_serial = serial;
++    s_greystation_disc_cover_download = std::async(std::launch::async, [serial]() {
++      return DownloadGreyStationDiscCover(serial);
++    });
++  }
++  if (s_greystation_disc_cover_download.valid() &&
++      s_greystation_disc_cover_download.wait_for(std::chrono::milliseconds(0)) == std::future_status::ready)
++  {
++    s_greystation_disc_cover_download.get();
++    if (!s_greystation_disc_device_path.empty())
++      s_cover_image_map.erase(s_greystation_disc_device_path);
++  }
++
 +  ImVec2 menu_pos, menu_size;
 +  DrawLandingTemplate(&menu_pos, &menu_size);
 +
@@ -217,121 +293,176 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +      selected_tab = (selected_tab + 1) % 4;
 +  }
 +
-+  if (BeginFullscreenWindow(menu_pos, menu_size, "greystation_home",
-+                            ImVec4(0.035f, 0.045f, 0.065f, 1.0f)))
++  if (BeginFullscreenWindow(menu_pos, menu_size, "greystation_ps1_bios_home",
++                            ImVec4(0.015f, 0.012f, 0.075f, 1.0f)))
 +  {
-+    // Compact navigation with no large cards or secondary descriptions.
-+    ImGui::SetCursorPos(LayoutScale(48.0f, 24.0f));
++    ImDrawList* const dl = ImGui::GetWindowDrawList();
++    const ImVec2 wp = ImGui::GetWindowPos();
++    const ImVec2 ws = ImGui::GetWindowSize();
++    const ImVec2 we(wp.x + ws.x, wp.y + ws.y);
++    const float sx = ws.x / 1920.0f;
++    const float sy = ws.y / 1080.0f;
++    const auto pt = [&](float x, float y) { return ImVec2(wp.x + x * sx, wp.y + y * sy); };
++
++    // PS1 BIOS-inspired indigo glow and dark outer edges.
++    dl->AddRectFilledMultiColor(wp, we, IM_COL32(2, 3, 29, 255), IM_COL32(12, 12, 67, 255),
++                                IM_COL32(30, 30, 112, 255), IM_COL32(4, 5, 37, 255));
++    dl->AddCircleFilled(pt(920.0f, 490.0f), 540.0f * sx, IM_COL32(94, 103, 255, 24), 96);
++    dl->AddCircleFilled(pt(920.0f, 490.0f), 390.0f * sx, IM_COL32(116, 121, 255, 18), 96);
++
++    // Glossy floating BIOS spheres, built from soft concentric highlights.
++    const auto draw_sphere = [&](ImVec2 center, float radius) {
++      dl->AddCircleFilled(center, radius, IM_COL32(2, 3, 23, 235), 64);
++      dl->AddCircleFilled(ImVec2(center.x - radius * 0.10f, center.y - radius * 0.12f),
++                          radius * 0.88f, IM_COL32(23, 25, 91, 255), 64);
++      dl->AddCircleFilled(ImVec2(center.x - radius * 0.20f, center.y - radius * 0.28f),
++                          radius * 0.62f, IM_COL32(65, 69, 173, 235), 64);
++      dl->AddCircleFilled(ImVec2(center.x - radius * 0.28f, center.y - radius * 0.39f),
++                          radius * 0.34f, IM_COL32(133, 139, 255, 190), 48);
++      dl->AddCircleFilled(ImVec2(center.x - radius * 0.32f, center.y - radius * 0.43f),
++                          radius * 0.12f, IM_COL32(205, 207, 255, 150), 32);
++    };
++    draw_sphere(pt(360.0f, 170.0f), 112.0f * sx);
++    draw_sphere(pt(520.0f, 260.0f), 78.0f * sx);
++    draw_sphere(pt(900.0f, 790.0f), 146.0f * sx);
++    draw_sphere(pt(760.0f, 740.0f), 54.0f * sx);
++
++    // Pixel fragments are intentionally blocky, like the original BIOS menu highlights.
++    const auto draw_pixel_splash = [&](ImVec2 origin, bool active) {
++      const ImU32 colors[] = {IM_COL32(36, 66, 255, 230), IM_COL32(0, 205, 255, 220),
++                              IM_COL32(0, 255, 190, 210), IM_COL32(239, 30, 190, 220),
++                              IM_COL32(255, 116, 24, 215), IM_COL32(244, 224, 67, 210)};
++      for (int i = 0; i < 54; i++)
++      {
++        const int col = (i * 17) % 31;
++        const int row = (i * 7) % 9;
++        const float width = static_cast<float>(2 + (i % 5) * 2) * sx;
++        const float height = static_cast<float>(2 + (i % 3) * 2) * sy;
++        const float alpha = active ? 1.0f : 0.34f;
++        const ImU32 color = colors[i % 6];
++        const ImVec2 a(origin.x + (static_cast<float>(col) - 15.0f) * 7.0f * sx,
++                       origin.y + (static_cast<float>(row) - 4.0f) * 6.0f * sy);
++        dl->AddRectFilled(a, ImVec2(a.x + width, a.y + height),
++                          ImGui::ColorConvertU32ToFloat4(color).w > 0.0f ?
++                            IM_COL32((color >> IM_COL32_R_SHIFT) & 255,
++                                     (color >> IM_COL32_G_SHIFT) & 255,
++                                     (color >> IM_COL32_B_SHIFT) & 255,
++                                     static_cast<int>(((color >> IM_COL32_A_SHIFT) & 255) * alpha)) : color);
++      }
++    };
++
++    // Small system label and outlined MAIN MENU title.
++    ImGui::SetCursorPos(LayoutScale(64.0f, 44.0f));
++    ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(174, 181, 255, 255));
 +    ImGui::TextUnformatted("GREYSTATION");
-+    ImGui::SameLine(0.0f, LayoutScale(42.0f));
++    ImGui::PopStyleColor();
++    const ImVec2 title_min = pt(1355.0f, 42.0f);
++    const ImVec2 title_max = pt(1870.0f, 142.0f);
++    dl->AddRect(title_min, title_max, IM_COL32(73, 91, 255, 255), 0.0f, 0, 3.0f * sx);
++    dl->AddRect(ImVec2(title_min.x + 5.0f * sx, title_min.y + 5.0f * sy),
++                ImVec2(title_max.x - 5.0f * sx, title_max.y - 5.0f * sy),
++                IM_COL32(24, 42, 151, 155), 0.0f, 0, 1.0f * sx);
++    ImGui::SetCursorPos(LayoutScale(1390.0f, 63.0f));
++    ImGui::PushFont(g_large_font);
++    ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(247, 248, 255, 255));
++    ImGui::TextUnformatted("MAIN MENU");
++    ImGui::PopStyleColor();
++    ImGui::PopFont();
++
++    static constexpr const char* menu_items[] = {"CD PLAYER", "GAME LIBRARY", "MEMORY CARD", "SETTINGS"};
++    const float menu_x = 74.0f;
++    const float menu_y = 420.0f;
++    const float item_step = 142.0f;
 +    for (int i = 0; i < 4; i++)
 +    {
-+      if (i != 0)
-+        ImGui::SameLine(0.0f, LayoutScale(10.0f));
-+
-+      const bool selected = (i == selected_tab);
-+      if (selected)
-+        ImGui::PushStyleColor(ImGuiCol_Button, UIPrimaryColor);
-+      const bool clicked = ImGui::Button(tabs[i], LayoutScale(ImVec2(118.0f, 38.0f)));
-+      if (selected)
-+        ImGui::PopStyleColor();
++      const float y = menu_y + static_cast<float>(i) * item_step;
++      if (i == selected_tab)
++      {
++        draw_pixel_splash(pt(menu_x + 165.0f, y + 34.0f), true);
++        dl->AddRectFilled(pt(menu_x + 16.0f, y + 2.0f), pt(menu_x + 520.0f, y + 83.0f),
++                          IM_COL32(20, 29, 112, 34));
++      }
++      ImGui::SetCursorPos(LayoutScale(menu_x + 5.0f, y));
++      ImGui::PushFont(g_large_font);
++      ImGui::PushStyleColor(ImGuiCol_Text, i == selected_tab ? IM_COL32(255, 255, 255, 255) :
++                                                               IM_COL32(190, 194, 238, 215));
++      ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(0, 0, 0, 0));
++      ImGui::PushStyleColor(ImGuiCol_ButtonHovered, IM_COL32(45, 54, 160, 75));
++      ImGui::PushStyleColor(ImGuiCol_ButtonActive, IM_COL32(58, 68, 190, 95));
++      const bool clicked = ImGui::Button(menu_items[i], LayoutScale(ImVec2(540.0f, 86.0f)));
++      if (ImGui::IsItemFocused())
++        selected_tab = i;
++      ImGui::PopStyleColor(4);
++      ImGui::PopFont();
 +      if (clicked)
 +      {
 +        selected_tab = i;
 +        QueueResetFocus();
++        if (i == 1)
++          SwitchToGameList();
++        else if (i == 2 || i == 3)
++          SwitchToSettings();
 +      }
 +    }
 +
-+    ImGui::SetCursorPos(LayoutScale(64.0f, 112.0f));
-+    switch (selected_tab)
++    // The CD Player panel keeps the actual emulator actions, but follows the BIOS visual language.
++    if (selected_tab == 0)
 +    {
-+      case 0:
++      ImGui::SetCursorPos(LayoutScale(1110.0f, 355.0f));
++      ImGui::PushFont(g_large_font);
++      ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(236, 238, 255, 255));
++      if (s_greystation_disc_entry)
++        ImGui::TextWrapped("%s", s_greystation_disc_entry->title.c_str());
++      else
++        ImGui::TextUnformatted("NO DISC INSERTED");
++      ImGui::PopStyleColor();
++      ImGui::PopFont();
++      ImGui::SetCursorPos(LayoutScale(1110.0f, 430.0f));
++      ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(170, 179, 240, 255));
++      if (s_greystation_disc_entry)
++        ImGui::Text("%s   PLAYSTATION", s_greystation_disc_entry->serial.c_str());
++      else
++        ImGui::TextUnformatted("Insert a PlayStation disc");
++      ImGui::TextUnformatted(s_greystation_disc_status.c_str());
++      ImGui::PopStyleColor();
++
++      GPUTexture* cover = s_greystation_disc_entry ? GetGameListCover(s_greystation_disc_entry.get()) :
++                                                     s_fallback_disc_texture.get();
++      ImGui::SetCursorPos(LayoutScale(1120.0f, 535.0f));
++      ImGui::Image(cover, LayoutScale(ImVec2(150.0f, 210.0f)));
++
++      ImGui::SetCursorPos(LayoutScale(1320.0f, 570.0f));
++      ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(29, 40, 145, 210));
++      ImGui::PushStyleColor(ImGuiCol_ButtonHovered, IM_COL32(57, 72, 220, 245));
++      ImGui::PushStyleColor(ImGuiCol_ButtonActive, IM_COL32(74, 91, 255, 255));
++      if (ImGui::Button("START GAME", LayoutScale(ImVec2(420.0f, 76.0f))))
 +      {
-+        // DawnStation-inspired browser: overlapping cover/disc artwork on
-+        // the left, concise game details and a vertical action list on right.
-+        GPUTexture* disc_art = s_fallback_disc_texture.get();
-+        if (s_greystation_disc_entry)
-+        {
-+          const std::string disc_art_path =
-+            GameList::GetCoverImagePath(s_greystation_disc_entry->path,
-+                                        s_greystation_disc_entry->serial + "-disc",
-+                                        s_greystation_disc_entry->title + "-disc");
-+          if (!disc_art_path.empty())
-+            disc_art = GetCachedTextureAsync(disc_art_path.c_str());
-+        }
-+
-+        ImGui::SetCursorPos(LayoutScale(ImVec2(270.0f, 150.0f)));
-+        ImGui::Image(disc_art, LayoutScale(ImVec2(300.0f, 300.0f)));
-+
-+        if (s_greystation_disc_entry)
-+        {
-+          ImGui::SetCursorPos(LayoutScale(ImVec2(105.0f, 112.0f)));
-+          GPUTexture* const cover = GetGameListCover(s_greystation_disc_entry.get());
-+          ImGui::Image(cover, LayoutScale(ImVec2(245.0f, 344.0f)));
-+        }
-+        else
-+        {
-+          ImGui::SetCursorPos(LayoutScale(ImVec2(145.0f, 250.0f)));
-+          ImGui::TextUnformatted("NO DISC ARTWORK");
-+        }
-+
-+        ImGui::SetCursorPos(LayoutScale(ImVec2(760.0f, 125.0f)));
-+        if (s_greystation_disc_entry)
-+        {
-+          ImGui::TextWrapped("%s", s_greystation_disc_entry->title.c_str());
-+          ImGui::Spacing();
-+          if (!s_greystation_disc_entry->serial.empty())
-+            ImGui::TextUnformatted(s_greystation_disc_entry->serial.c_str());
-+          ImGui::TextUnformatted("PLAYSTATION DISC");
-+          ImGui::TextUnformatted("DISC READY");
-+        }
-+        else
-+        {
-+          ImGui::TextUnformatted("PLAYSTATION DISC");
-+          ImGui::TextUnformatted(s_greystation_disc_status.c_str());
-+        }
-+
-+        ImGui::SetCursorPos(LayoutScale(ImVec2(760.0f, 410.0f)));
-+        if (ImGui::Button("START", LayoutScale(ImVec2(300.0f, 56.0f))))
-+        {
-+          const std::string path = s_greystation_disc_entry ?
-+            s_greystation_disc_entry->path : std::string("/dev/cd1");
-+          DoStartDisc(path);
-+        }
-+        ImGui::SetCursorPos(LayoutScale(ImVec2(760.0f, 480.0f)));
-+        if (ImGui::Button("OPTIONS", LayoutScale(ImVec2(300.0f, 56.0f))))
-+        {
-+          if (s_greystation_disc_entry && !s_greystation_disc_entry->serial.empty())
-+            SwitchToGameSettingsForSerial(s_greystation_disc_entry->serial);
-+          else
-+            SwitchToSettings();
-+        }
-+        ImGui::SetCursorPos(LayoutScale(ImVec2(760.0f, 550.0f)));
-+        if (ImGui::Button("BACK", LayoutScale(ImVec2(300.0f, 56.0f))))
-+          SwitchToGameList();
-+        break;
++        const std::string path = s_greystation_disc_entry ? s_greystation_disc_entry->path :
++                                                           std::string("/dev/cd1");
++        DoStartDisc(path);
 +      }
-+
-+      case 1:
-+        ImGui::TextUnformatted("LIBRARY");
-+        ImGui::Spacing();
-+        if (ImGui::Button("OPEN", LayoutScale(ImVec2(160.0f, 48.0f))))
-+          SwitchToGameList();
-+        break;
-+
-+      case 2:
-+        ImGui::TextUnformatted("SAVES");
-+        ImGui::Spacing();
-+        if (ImGui::Button("LOAD", LayoutScale(ImVec2(160.0f, 48.0f))))
-+          OpenSaveStateSelector(true);
-+        break;
-+
-+      case 3:
-+        ImGui::TextUnformatted("SETTINGS");
-+        ImGui::Spacing();
-+        if (ImGui::Button("OPEN", LayoutScale(ImVec2(160.0f, 48.0f))))
-+          SwitchToSettings();
-+        break;
++      ImGui::PopStyleColor(3);
++    }
++    else if (selected_tab == 1)
++    {
++      ImGui::SetCursorPos(LayoutScale(1110.0f, 430.0f));
++      ImGui::TextUnformatted("Browse your PlayStation games.");
++      if (ImGui::Button("OPEN LIBRARY", LayoutScale(ImVec2(420.0f, 76.0f))))
++        SwitchToGameList();
++    }
++    else if (selected_tab == 2)
++    {
++      ImGui::SetCursorPos(LayoutScale(1110.0f, 430.0f));
++      ImGui::TextUnformatted("Configure PlayStation memory cards.");
++      if (ImGui::Button("MEMORY CARD SETTINGS", LayoutScale(ImVec2(420.0f, 76.0f))))
++        SwitchToSettings();
++    }
++    else
++    {
++      ImGui::SetCursorPos(LayoutScale(1110.0f, 430.0f));
++      ImGui::TextUnformatted("Configure GreyStation.");
++      if (ImGui::Button("OPEN SETTINGS", LayoutScale(ImVec2(420.0f, 76.0f))))
++        SwitchToSettings();
 +    }
 +  }
 +  EndFullscreenWindow();
@@ -353,13 +484,11 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +
 +  if (IsGamepadInputSource())
 +  {
-+    SetFullscreenFooterText(std::array{std::make_pair("L1", FSUI_VSTR("Previous category")),
-+                                       std::make_pair("R1", FSUI_VSTR("Next category")),
-+                                       std::make_pair(ConfirmKeyIcon(), FSUI_VSTR("Select")),
-+                                       std::make_pair(CancelKeyIcon(), FSUI_VSTR("Exit"))});
++    SetFullscreenFooterText(std::array{std::make_pair(ConfirmKeyIcon(), FSUI_VSTR("Enter")),
++                                       std::make_pair(CancelKeyIcon(), FSUI_VSTR("Back"))});
 +  }
 +  else
 +  {
-+    SetStandardSelectionFooterText(false);
++    SetStandardSelectionFooterText(true);
 +  }
 +}
