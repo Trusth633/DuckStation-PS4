@@ -10,6 +10,7 @@ on:
   push:
     branches:
       - "feature/ps4-physical-cd"
+      - "feature/ps4-ui-v1.0.1"
     tags:
       - "v*"
 
