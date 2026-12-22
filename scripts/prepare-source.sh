@@ -18,10 +18,25 @@ if [ ! -d "$SRC/.git" ]; then
     git clone -q --branch "$BRANCH" "$REPO" "$SRC"
 fi
 if [ "$(git -C "$SRC" rev-parse HEAD)" != "$COMMIT" ]; then
-    git -C "$SRC" fetch -q origin "$BRANCH" || true
-    git -C "$SRC" reset -q --hard "$COMMIT"
-    git -C "$SRC" clean -qfd
+    git -C "$SRC" fetch -q origin "$BRANCH"
 fi
+
+# Always start from the pinned clean source. A failed prior patch application must
+# never leave a partially modified cached tree for the next build.
+git -C "$SRC" reset -q --hard "$COMMIT"
+git -C "$SRC" clean -qfd
+
+git -C "$SRC" apply --whitespace=nowarn "$PATCH"
+echo "  GreyStation: PS4 patch applied"
+git -C "$SRC" apply --whitespace=nowarn "$CD_PATCH"
+echo "  GreyStation: PS4 physical CD patch applied"
+git -C "$SRC" apply --whitespace=nowarn "$MEDIA_PATCH"
+echo "  GreyStation: lightweight media detection patch applied"
+git -C "$SRC" apply --unidiff-zero --whitespace=nowarn "$BRAND_PATCH"
+echo "  GreyStation: product branding patch applied"
+(cd "$SRC" && patch --silent -p1 < "$UI_PATCH")
+echo "  GreyStation: disc-first launcher patch applied"
+git -C "$SRC" diff --check
 
 # The CD, media-detection, branding, and launcher patches can change independently of the main port patch.
 # Check all five against the cached source; if any differs, rebuild the patched
