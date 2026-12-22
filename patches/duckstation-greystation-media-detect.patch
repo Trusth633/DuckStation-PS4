@@ -28,11 +28,13 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +                                   u32 timeout_ms = 15000, bool log_errors = true,
 +                                   u8* sense_key = nullptr, u8* asc = nullptr);
    std::optional<u32> DoSCSIRead(LBA lba, SCSIReadMode read_mode);
-@@ -1434,1 +1437,3 @@
+@@ -1433,3 +1433,5 @@
+ 
 -std::optional<u32> CDImageDevicePS4::DoSCSICommand(std::span<const u8> cdb, std::span<u8> out_buffer)
 +std::optional<u32> CDImageDevicePS4::DoSCSICommand(std::span<const u8> cdb, std::span<u8> out_buffer,
 +                                                   u32 timeout_ms, bool log_errors,
 +                                                   u8* sense_key, u8* asc)
+ {
 @@ -1435,2 +1440,6 @@
  {
 +  if (sense_key)
@@ -40,9 +42,11 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +  if (asc)
 +    *asc = 0;
    if (m_pass_fd < 0 || cdb.empty() || cdb.size() > 16)
-@@ -1449,1 +1458,1 @@
+@@ -1448,3 +1450,3 @@
+   ccb.csio.tag_action = PS4_MSG_SIMPLE_Q_TAG;
 -  ccb.csio.ccb_h.timeout = 15000;
 +  ccb.csio.ccb_h.timeout = timeout_ms;
+   ccb.csio.data_ptr = out_buffer.empty() ? nullptr : out_buffer.data();
 @@ -1457,6 +1466,7 @@
    if (ioctl(m_pass_fd, PS4_CAM_IO_COMMAND, &ccb) != 0)
    {
