@@ -46,7 +46,6 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +    FullscreenUI::WaitForGreyStationDiscProbe();
      if (System::IsValid())
        return;
-
 @@ -1357,77 +1380,248 @@
    EndFullscreenWindow();
  }
