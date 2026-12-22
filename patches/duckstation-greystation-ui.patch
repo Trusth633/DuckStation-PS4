@@ -1,15 +1,62 @@
 diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 --- a/src/core/fullscreen_ui.cpp
 +++ b/src/core/fullscreen_ui.cpp
-@@ -47,5 +47,7 @@
+@@ -47,5 +47,9 @@
  #include <atomic>
  #include <bitset>
 +#include <chrono>
++#include <condition_variable>
 +#include <future>
++#include <mutex>
  #include <unordered_map>
  #include <utility>
  #include <vector>
-@@ -1357,77 +1359,233 @@
+@@ -512,4 +516,21 @@
+ static std::unordered_map<std::string, std::string> s_cover_image_map;
+ static std::vector<const GameList::Entry*> s_game_list_sorted_entries;
+ static GameListView s_game_list_view = GameListView::Grid;
++static std::future<std::unique_ptr<GameList::Entry>> s_greystation_disc_probe;
++static std::unique_ptr<GameList::Entry> s_greystation_disc_entry;
++static std::chrono::steady_clock::time_point s_greystation_next_disc_probe{};
++static std::string s_greystation_disc_device_path;
++static std::string s_greystation_disc_status = "Checking for a PlayStation disc...";
++static std::atomic<bool> s_greystation_disc_probe_active{false};
++static std::mutex s_greystation_disc_probe_mutex;
++static std::condition_variable s_greystation_disc_probe_cv;
++
++static void WaitForGreyStationDiscProbe()
++{
++  std::unique_lock<std::mutex> lock(s_greystation_disc_probe_mutex);
++  s_greystation_disc_probe_cv.wait(lock, []() {
++    return !s_greystation_disc_probe_active.load(std::memory_order_acquire);
++  });
++}
++
+ } // namespace FullscreenUI
+@@ -962,4 +987 ,5 @@
+   params.override_fast_boot = std::move(fast_boot);
+   Host::RunOnCPUThread([params = std::move(params)]() {
++    FullscreenUI::WaitForGreyStationDiscProbe();
+     if (System::IsValid())
+       return;
+@@ -1012,5 +1038,6 @@
+ void FullscreenUI::DoStartDisc(std::string path)
+ {
+   Host::RunOnCPUThread([path = std::move(path)]() mutable {
++    FullscreenUI::WaitForGreyStationDiscProbe();
+     if (System::IsValid())
+       return;
+@@ -47,5 +47,9 @@
+ #include <atomic>
+ #include <bitset>
++#include <chrono>
++#include <condition_variable>
++#include <future>
++#include <mutex>
+ #include <unordered_map>
+ #include <utility>
+ #include <vector>
+@@ -1357,77 +1380,248 @@
    EndFullscreenWindow();
  }
  
@@ -88,11 +135,6 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +{
 +  static int selected_tab = 0;
 +  static constexpr const char* tabs[] = {"DISC", "LIBRARY", "SAVES", "SETTINGS"};
-+  static std::future<std::unique_ptr<GameList::Entry>> disc_probe;
-+  static std::unique_ptr<GameList::Entry> disc_entry;
-+  static std::chrono::steady_clock::time_point next_disc_probe{};
-+  static std::string disc_device_path;
-+  static std::string disc_status = "Checking for a PlayStation disc...";
 +
 +  // Probe the physical drive off the UI thread. The probe reads the disc TOC
 +  // and executable metadata, then reuses DuckStation's existing game database
@@ -101,58 +143,78 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +  if (!System::IsValid())
 +  {
 +    const auto now = std::chrono::steady_clock::now();
-+    if (disc_probe.valid())
++    if (s_greystation_disc_probe.valid())
 +    {
-+      if (disc_probe.wait_for(std::chrono::milliseconds(0)) == std::future_status::ready)
++      if (s_greystation_disc_probe.wait_for(std::chrono::milliseconds(0)) == std::future_status::ready)
 +      {
-+        std::unique_ptr<GameList::Entry> detected = disc_probe.get();
++        std::unique_ptr<GameList::Entry> detected = s_greystation_disc_probe.get();
 +        const bool changed =
-+          (static_cast<bool>(disc_entry) != static_cast<bool>(detected)) ||
-+          (disc_entry && detected &&
-+           (disc_entry->serial != detected->serial || disc_entry->hash != detected->hash ||
-+            disc_entry->title != detected->title));
++          (static_cast<bool>(s_greystation_disc_entry) != static_cast<bool>(detected)) ||
++          (s_greystation_disc_entry && detected &&
++           (s_greystation_disc_entry->serial != detected->serial || s_greystation_disc_entry->hash != detected->hash ||
++            s_greystation_disc_entry->title != detected->title));
 +
-+        if (changed && !disc_device_path.empty())
-+          FullscreenUI::s_cover_image_map.erase(disc_device_path);
++        if (changed && !s_greystation_disc_device_path.empty())
++          FullscreenUI::s_cover_image_map.erase(s_greystation_disc_device_path);
 +
-+        disc_entry = std::move(detected);
-+        if (disc_entry)
++        s_greystation_disc_entry = std::move(detected);
++        if (s_greystation_disc_entry)
 +        {
-+          disc_device_path = disc_entry->path;
-+          FullscreenUI::s_cover_image_map.erase(disc_device_path);
-+          disc_status = "Disc detected";
++          s_greystation_disc_device_path = s_greystation_disc_entry->path;
++          FullscreenUI::s_cover_image_map.erase(s_greystation_disc_device_path);
++          s_greystation_disc_status = "Disc detected";
 +        }
 +        else
 +        {
-+          disc_device_path.clear();
-+          disc_status = "No readable PlayStation disc detected.";
++          s_greystation_disc_device_path.clear();
++          s_greystation_disc_status = "No readable PlayStation disc detected.";
 +        }
 +
-+        next_disc_probe = now + std::chrono::seconds(5);
++        s_greystation_next_disc_probe = now + std::chrono::seconds(5);
 +      }
 +    }
-+    else if (now >= next_disc_probe)
++    else if (now >= s_greystation_next_disc_probe)
 +    {
-+      next_disc_probe = now + std::chrono::seconds(5);
++      s_greystation_next_disc_probe = now + std::chrono::seconds(5);
 +      const auto devices = CDImage::GetDeviceList();
 +      if (devices.empty())
 +      {
-+        if (!disc_device_path.empty())
-+          FullscreenUI::s_cover_image_map.erase(disc_device_path);
-+        disc_entry.reset();
-+        disc_device_path.clear();
-+        disc_status = "No CD drive found.";
++        if (!s_greystation_disc_device_path.empty())
++          FullscreenUI::s_cover_image_map.erase(s_greystation_disc_device_path);
++        s_greystation_disc_entry.reset();
++        s_greystation_disc_device_path.clear();
++        s_greystation_disc_status = "No CD drive found.";
 +      }
 +      else
 +      {
 +        const std::string path = devices.front().first;
-+        disc_status = "Checking disc...";
-+        disc_probe = std::async(std::launch::async, [path]() {
-+          auto entry = std::make_unique<GameList::Entry>();
-+          if (!GameList::PopulateEntryFromPath(path, entry.get()))
-+            return std::unique_ptr<GameList::Entry>();
-+          return entry;
-+        });
++        s_greystation_disc_status = "Checking disc...";
++        s_greystation_disc_probe_active.store(true, std::memory_order_release);
++        try
++        {
++          s_greystation_disc_probe = std::async(std::launch::async, [path]() {
++            std::unique_ptr<GameList::Entry> entry;
++            try
++            {
++              entry = std::make_unique<GameList::Entry>();
++              if (!GameList::PopulateEntryFromPath(path, entry.get()))
++                entry.reset();
++            }
++            catch (...)
++            {
++              entry.reset();
++            }
++            s_greystation_disc_probe_active.store(false, std::memory_order_release);
++            s_greystation_disc_probe_cv.notify_all();
++            return entry;
++          });
++        }
++        catch (...)
++        {
++          s_greystation_disc_probe_active.store(false, std::memory_order_release);
++          s_greystation_disc_probe_cv.notify_all();
++          s_greystation_disc_status = "Could not start disc detection.";
++        }
 +      }
 +    }
 +  }
@@ -202,23 +264,23 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +      {
 +        ImGui::TextUnformatted(FSUI_CSTR("DISC"));
 +        ImGui::Spacing();
-+        if (disc_entry)
++        if (s_greystation_disc_entry)
 +        {
-+          ImGui::TextWrapped("%s", disc_entry->title.c_str());
-+          if (!disc_entry->serial.empty())
-+            ImGui::Text("Serial: %s", disc_entry->serial.c_str());
++          ImGui::TextWrapped("%s", s_greystation_disc_entry->title.c_str());
++          if (!s_greystation_disc_entry->serial.empty())
++            ImGui::Text("Serial: %s", s_greystation_disc_entry->serial.c_str());
 +          ImGui::Spacing();
 +
 +          ImGui::BeginGroup();
-+          GPUTexture* const cover = FullscreenUI::GetGameListCover(disc_entry.get());
++          GPUTexture* const cover = FullscreenUI::GetGameListCover(s_greystation_disc_entry.get());
 +          ImGui::Image(cover, LayoutScale(ImVec2(170.0f, 230.0f)));
 +          ImGui::SameLine(0.0f, LayoutScale(32.0f));
 +
 +          ImGui::BeginGroup();
 +          ImGui::TextUnformatted(FSUI_CSTR("DISC ART"));
 +          const std::string disc_art_path =
-+            GameList::GetCoverImagePath(disc_entry->path, disc_entry->serial + "-disc",
-+                                        disc_entry->title + "-disc");
++            GameList::GetCoverImagePath(s_greystation_disc_entry->path, s_greystation_disc_entry->serial + "-disc",
++                                        s_greystation_disc_entry->title + "-disc");
 +          GPUTexture* const disc_art = !disc_art_path.empty() ?
 +            GetCachedTextureAsync(disc_art_path.c_str()) : FullscreenUI::s_fallback_disc_texture.get();
 +          ImGui::Image(disc_art, LayoutScale(ImVec2(190.0f, 190.0f)));
@@ -227,14 +289,14 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +        }
 +        else
 +        {
-+          ImGui::TextWrapped("%s", disc_status.c_str());
++          ImGui::TextWrapped("%s", s_greystation_disc_status.c_str());
 +        }
 +
 +        ImGui::Spacing();
 +        if (ImGui::Button(FSUI_CSTR("START GAME"), LayoutScale(ImVec2(260.0f, 66.0f))))
 +        {
-+          if (disc_entry)
-+            DoStartDisc(disc_entry->path);
++          if (s_greystation_disc_entry)
++            DoStartDisc(s_greystation_disc_entry->path);
 +          else
 +          {
 +            s_current_main_window = MainWindowType::StartGame;
@@ -244,8 +306,8 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +        ImGui::SameLine(0.0f, LayoutScale(16.0f));
 +        if (ImGui::Button(FSUI_CSTR("GAME SETTINGS"), LayoutScale(ImVec2(280.0f, 66.0f))))
 +        {
-+          if (disc_entry && !disc_entry->serial.empty())
-+            SwitchToGameSettingsForSerial(disc_entry->serial);
++          if (s_greystation_disc_entry && !s_greystation_disc_entry->serial.empty())
++            SwitchToGameSettingsForSerial(s_greystation_disc_entry->serial);
 +          else
 +            SwitchToSettings();
 +        }
