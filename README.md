@@ -77,10 +77,10 @@ GitHub builds the package for you. Nothing is installed on your PC.
 2. Pick **Build PS4 package** on the left, then **Run workflow > Run workflow**.
 3. Wait for the green check mark. The first build takes 2 to 3 hours, because it also builds the PS4 toolchain.
    Later builds reuse the toolchain and are much faster.
-4. Open the finished run and download **GreyStation-PS4-v1.0.1-build** under **Artifacts**. It's a ZIP with the `.pkg` inside.
+4. Open the finished run and download **GreyStation-PS4-build-...** under **Artifacts**. It's a ZIP with the `.pkg` inside.
 
-To publish a release, type a version such as `00.04` in the **Version** box before clicking the green
-**Run workflow** button. The package is attached to a new release automatically, as `GreyStation-v1.0.1.pkg`.
+To publish a release, type a version such as `1.0.1` in the **Version** box before clicking the green
+**Run workflow** button. Enter a semantic version such as `1.0.1` in the Version box to publish a release named `v1.0.1`; the attached package is `GreyStation-v1.0.1.pkg`.
 
 To build from your own copy, click **Fork** at the top of this page first, then run the steps above on your fork.
 
