@@ -12,6 +12,7 @@ on:
       - "feature/ps4-physical-cd"
       - "feature/ps4-ui-v1.0.1"
       - "feature/greystation-disc-artwork"
+      - "feature/greystation-dawnstation-ui-covers"
     tags:
       - "v*"
 
