@@ -46,7 +46,7 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +    FullscreenUI::WaitForGreyStationDiscProbe();
      if (System::IsValid())
        return;
-@@ -1358,71 +1358,226 @@
+@@ -1358,71 +1358,209 @@
 -void FullscreenUI::DrawLandingWindow()
 -{
 -  ImVec2 menu_pos, menu_size;
@@ -176,31 +176,14 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +        const std::string path = devices.front().first;
 +        s_greystation_disc_status = "READING DISC...";
 +        s_greystation_disc_probe_active.store(true, std::memory_order_release);
-+        try
-+        {
-+          s_greystation_disc_probe = std::async(std::launch::async, [path]() {
-+            std::unique_ptr<GameList::Entry> entry;
-+            try
-+            {
-+              entry = std::make_unique<GameList::Entry>();
-+              if (!GameList::PopulateEntryFromPath(path, entry.get()))
-+                entry.reset();
-+            }
-+            catch (...)
-+            {
-+              entry.reset();
-+            }
-+            s_greystation_disc_probe_active.store(false, std::memory_order_release);
-+            s_greystation_disc_probe_cv.notify_all();
-+            return entry;
-+          });
-+        }
-+        catch (...)
-+        {
++        s_greystation_disc_probe = std::async(std::launch::async, [path]() {
++          std::unique_ptr<GameList::Entry> entry = std::make_unique<GameList::Entry>();
++          if (!GameList::PopulateEntryFromPath(path, entry.get()))
++            entry.reset();
 +          s_greystation_disc_probe_active.store(false, std::memory_order_release);
 +          s_greystation_disc_probe_cv.notify_all();
-+          s_greystation_disc_status = "DISC CHECK FAILED";
-+        }
++          return entry;
++        });
 +      }
 +    }
 +  }
