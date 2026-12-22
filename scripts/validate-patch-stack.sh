@@ -65,11 +65,12 @@ grep -Fq '"/dev/cd1"' "$SRC/src/core/fullscreen_ui.cpp"
 grep -Fq 'GRYS00001' "$ROOT/scripts/package-duckstation.sh"
 ! grep -Fq 'devices.front()' "$ROOT/patches/duckstation-greystation-media-detect.patch"
 
-echo "Checking that the applied patch stack can be cleanly reversed"
-git -C "$SRC" apply --unidiff-zero --reverse --check "$ROOT/patches/duckstation-greystation-branding.patch"
-git -C "$SRC" apply --reverse --check "$ROOT/patches/duckstation-greystation-media-detect.patch"
-git -C "$SRC" apply --reverse --check "$ROOT/patches/duckstation-ps4-cd.patch"
-git -C "$SRC" apply --reverse --check "$ROOT/patches/duckstation-ps4.patch"
-(cd "$SRC" && patch --silent --reverse --dry-run -p1 < "$ROOT/patches/duckstation-greystation-disc-home.patch")
+echo "Reversing the applied patch stack in reverse order"
+(cd "$SRC" && patch --silent --reverse -p1 < "$ROOT/patches/duckstation-greystation-disc-home.patch")
+git -C "$SRC" apply --unidiff-zero --reverse "$ROOT/patches/duckstation-greystation-branding.patch"
+git -C "$SRC" apply --reverse "$ROOT/patches/duckstation-greystation-media-detect.patch"
+git -C "$SRC" apply --reverse "$ROOT/patches/duckstation-ps4-cd.patch"
+git -C "$SRC" apply --reverse "$ROOT/patches/duckstation-ps4.patch"
+git -C "$SRC" diff --exit-code
 
 echo "Patch stack and build-script syntax checks passed."
