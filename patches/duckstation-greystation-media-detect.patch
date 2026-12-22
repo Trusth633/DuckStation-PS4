@@ -21,11 +21,13 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
    bool Open(const char* filename, Error* error);
 +  static CDImage::DeviceMediaState GetMediaState(const char* filename);
    bool ReadSubChannelQ(SubChannelQ* subq, const Index& index, LBA lba_in_index) override;
-@@ -1414,1 +1415,3 @@
+@@ -1410,6 +1410,9 @@
+ private:
 -  std::optional<u32> DoSCSICommand(std::span<const u8> cdb, std::span<u8> out_buffer);
 +  std::optional<u32> DoSCSICommand(std::span<const u8> cdb, std::span<u8> out_buffer,
 +                                   u32 timeout_ms = 15000, bool log_errors = true,
 +                                   u8* sense_key = nullptr, u8* asc = nullptr);
+   std::optional<u32> DoSCSIRead(LBA lba, SCSIReadMode read_mode);
 @@ -1434,1 +1437,3 @@
 -std::optional<u32> CDImageDevicePS4::DoSCSICommand(std::span<const u8> cdb, std::span<u8> out_buffer)
 +std::optional<u32> CDImageDevicePS4::DoSCSICommand(std::span<const u8> cdb, std::span<u8> out_buffer,
