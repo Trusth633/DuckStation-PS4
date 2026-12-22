@@ -7,6 +7,7 @@ on:
       - "feature/greystation-disc-artwork"
       - "fix/greystation-disc-probe-synchronization"
       - "fix/greystation-no-exceptions-ui"
+      - "fix/greystation-detect-disc-on-all-drives"
       - "feature/greystation-clean-ui-direct-boot"
 
 permissions:
@@ -44,6 +45,7 @@ jobs:
           from pathlib import Path
           import re
           source = Path("/tmp/duckstation/src/core/fullscreen_ui.cpp").read_text()
+          ui_patch = Path("patches/duckstation-greystation-ui.patch").read_text()
           checks = {
               "single landing window definition": source.count("void FullscreenUI::DrawLandingWindow()") == 1,
               "L1 navigation": "ImGuiKey_GamepadL1" in source,
@@ -53,11 +55,12 @@ jobs:
               "settings action": 'ImGui::Button("OPEN"' in source,
               "no broken style-stack conditional": "const bool selected = (i == selected_tab);" in source,
               "asynchronous physical disc probe": "std::async(std::launch::async" in source,
+              "probe all optical drives": "std::vector<std::string> paths;" in ui_patch and "for (const std::string& path : paths)" in ui_patch and "devices.front()" not in ui_patch,
               "no exception syntax in UI patch": not re.search(r"^\s*(try|catch)\b", source[source.index("void FullscreenUI::DrawLandingWindow()"):source.index("void FullscreenUI::DrawStartGameWindow()")], re.M),
-              "disc metadata detection": "GameList::PopulateEntryFromPath(path, entry.get())" in source,
+              "disc metadata detection": "GameList::PopulateEntryFromPath(path, candidate.get())" in source,
               "existing cover lookup reused": "GameList::GetCoverImagePath(s_greystation_disc_entry->path" in source,
               "disc artwork fallback": "s_fallback_disc_texture.get()" in source,
-              "physical disc direct boot": 'DoStartDisc("/dev/cd1")' in source,
+              "physical disc direct boot": "DoStartDisc(path);" in ui_patch and 'std::string("/dev/cd1")' in ui_patch,
               "no start-game picker fallback": "MainWindowType::StartGame" not in source[source.index("void FullscreenUI::DrawLandingWindow()"):source.index("void FullscreenUI::DrawStartGameWindow()")],
               "compact clean navigation": "LayoutScale(ImVec2(118.0f, 38.0f))" in source,
               "boot waits for disc probe": source.count("FullscreenUI::WaitForGreyStationDiscProbe();") == 2,
