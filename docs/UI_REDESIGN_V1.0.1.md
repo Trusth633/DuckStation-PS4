@@ -35,12 +35,13 @@ Advanced/global settings remain accessible separately rather than cluttering the
 - Do not preload the entire disc just to populate the home screen.
 - Launch the game only after the user activates PLAY.
 
-## Artwork
+## Artwork and game identity
 
-- Prefer existing local cover-art assets/cache and the game's known serial/database metadata.
-- Disc artwork can be supplied by a local artwork directory with a deterministic naming convention.
-- Do not require internet access on the console.
-- Missing artwork must never block disc detection or launching.
+- Reuse the existing `GameList::Entry` metadata path for a device: `GameList::PopulateEntryFromPath(device_path, &entry)` calls the existing disc parser, reads game details, and resolves the game database entry without adding the device to the scanned library.
+- Reuse `GameList::GetCoverImagePathForEntry()` for box art. Existing cover lookup checks serial-based assets first (in the configured covers directory), then title-based assets. Do not invent a separate cover database.
+- Add a separate optional local disc-art lookup by exact game serial, with a generic disc image fallback. Keep the naming deterministic and document the folder/accepted formats when implementation is added.
+- Use the exact resolved serial/hash as the artwork key; never match artwork by fuzzy/partial title.
+- Do not require internet access on the console. Missing artwork must never block disc detection or launching.
 
 ## Safety and compatibility
 
