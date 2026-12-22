@@ -3,6 +3,8 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +++ b/src/core/fullscreen_ui.cpp
 @@ -304,2 +304,12 @@
  static void SwitchToLanding();
++namespace FullscreenUI
++{
 +static void RefreshDiscHome(bool media_ready = false);
 +static void PollDiscHomeMedia();
 +static std::optional<GameList::Entry> s_disc_home_entry;
@@ -219,7 +221,9 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +  s_disc_home_last_media_state = media_state;
 +}
 +
-++void FullscreenUI::DrawLandingWindow()
++} // namespace FullscreenUI
++
++void FullscreenUI::DrawLandingWindow()
 +{
 +  ImVec2 menu_pos, menu_size;
 +  DrawLandingTemplate(&menu_pos, &menu_size);
