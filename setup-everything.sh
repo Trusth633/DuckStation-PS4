@@ -17,7 +17,7 @@ else
     IFS=. read -r GS_MAJOR GS_MINOR GS_PATCH <<< "$GREYSTATION_VERSION"
     [[ "$GS_MAJOR" =~ ^[0-9]{1,2}$ && "$GS_MINOR" == 0 && "$GS_PATCH" =~ ^[0-9]{1,2}$ ]] ||
         fail "GreyStation version must follow vMAJOR.0.PATCH (each numeric component up to 2 digits)"
-    PKG_VERSION="$(printf '%02d.%02d' "$GS_MAJOR" "$GS_PATCH")"
+    PKG_VERSION="$(printf '%02d.%02d' "$((10#$GS_MAJOR))" "$((10#$GS_PATCH))")"
 fi
 
 chmod +x "$HERE"/scripts/*.sh "$HERE"/scripts/*.py "$HERE"/toolchain/*.sh "$HERE"/toolchain/bin/* 2>/dev/null || true
