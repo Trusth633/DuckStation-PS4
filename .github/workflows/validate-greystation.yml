@@ -34,6 +34,7 @@ jobs:
           git -C "$SRC" apply --whitespace=nowarn "$PATCH_DIR/duckstation-ps4-cd.patch"
           git -C "$SRC" apply --check --unidiff-zero --whitespace=nowarn "$PATCH_DIR/duckstation-greystation-branding.patch"
           git -C "$SRC" apply --unidiff-zero --whitespace=nowarn "$PATCH_DIR/duckstation-greystation-branding.patch"
+          nl -ba "$SRC/src/core/fullscreen_ui.cpp" | sed -n "1350,1368p"
           git -C "$SRC" apply --check --unidiff-zero --whitespace=nowarn "$PATCH_DIR/duckstation-greystation-ui.patch"
           git -C "$SRC" apply --unidiff-zero --whitespace=nowarn "$PATCH_DIR/duckstation-greystation-ui.patch"
           git -C "$SRC" diff --check
