@@ -56,6 +56,7 @@ jobs:
               "boot waits for disc probe": source.count("FullscreenUI::WaitForGreyStationDiscProbe();") == 2,
               "probe completion signal": "s_greystation_disc_probe_cv.notify_all();" in source,
               "probe activity barrier": "s_greystation_disc_probe_active.load(std::memory_order_acquire)" in source,
+              "probe only starts with system stopped": "if (!System::IsValid())" in source,
           }
           for label, ok in checks.items():
               print(("PASS" if ok else "FAIL") + ": " + label)
