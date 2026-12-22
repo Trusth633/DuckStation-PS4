@@ -495,7 +495,7 @@ __attribute__((constructor(200))) static void ps4_host_early_init()
       version[std::strcspn(version, "\r\n")] = '\0';
     std::fclose(file);
   }
-  LOG_INFO("DuckStation for PS4 v{}, data in {}", version, dir);
+  LOG_INFO("GreyStation for PS4 v{}, data in {}", version, dir);
   ps4_boot_trace("main");
   // Probe executable-memory methods lazily, when the JIT is first queried.
   // Avoid running kernel memory-mapping probes from a static constructor.
