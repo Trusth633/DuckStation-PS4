@@ -46,7 +46,7 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +    FullscreenUI::WaitForGreyStationDiscProbe();
      if (System::IsValid())
        return;
-@@ -1358,71 +1358,209 @@
+@@ -1358,71 +1358,227 @@
 -void FullscreenUI::DrawLandingWindow()
 -{
 -  ImVec2 menu_pos, menu_size;
@@ -173,13 +173,31 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +      }
 +      else
 +      {
-+        const std::string path = devices.front().first;
++        // Probe every optical device. The PS4 can expose an empty drive as
++        // /dev/cd0 while the inserted disc is available on /dev/cd1.
++        std::vector<std::string> paths;
++        paths.reserve(devices.size());
++        for (const auto& device : devices)
++        {
++          if (device.first == "/dev/cd1")
++            paths.insert(paths.begin(), device.first);
++          else
++            paths.emplace_back(device.first);
++        }
++
 +        s_greystation_disc_status = "READING DISC...";
 +        s_greystation_disc_probe_active.store(true, std::memory_order_release);
-+        s_greystation_disc_probe = std::async(std::launch::async, [path]() {
-+          std::unique_ptr<GameList::Entry> entry = std::make_unique<GameList::Entry>();
-+          if (!GameList::PopulateEntryFromPath(path, entry.get()))
-+            entry.reset();
++        s_greystation_disc_probe = std::async(std::launch::async, [paths = std::move(paths)]() {
++          std::unique_ptr<GameList::Entry> entry;
++          for (const std::string& path : paths)
++          {
++            std::unique_ptr<GameList::Entry> candidate = std::make_unique<GameList::Entry>();
++            if (GameList::PopulateEntryFromPath(path, candidate.get()))
++            {
++              entry = std::move(candidate);
++              break;
++            }
++          }
 +          s_greystation_disc_probe_active.store(false, std::memory_order_release);
 +          s_greystation_disc_probe_cv.notify_all();
 +          return entry;
