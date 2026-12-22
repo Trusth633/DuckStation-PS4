@@ -46,7 +46,7 @@ The DISC page is not the library. It represents the actual disc currently insert
 
 - The USB optical drive is `/dev/cd1`. Never select `devices.front()` or assume `/dev/cd0`.
 - While the launcher is idle, regardless of which launcher tab/window is open, check media readiness approximately once per second using a short-timeout SCSI TEST UNIT READY command through the existing CAM pass-through path.
-- The readiness probe detects the drive's not-ready/ready transition (including the media-change response after a fast tray open/close) and must use a short-lived descriptor and must not read the TOC, select a READ CD mode, or access disc sectors. Its command timeout is 1000 ms.
+- The readiness probe relies on the drive reporting a not-ready or Unit Attention state after media changes; this also allows a fast tray open/close to be detected on the next poll when the drive reports that transition. It must use a short-lived descriptor and must not read the TOC, select a READ CD mode, or access disc sectors. Its command timeout is 1000 ms.
 - **Do not call `GameList::PopulateEntryFromPath()` on every polling tick.** Call it only after the readiness state changes from not-ready to ready, and at startup/return from gameplay.
 - When the tray is opened or media is removed, clear the displayed game and artwork. When a new disc is inserted and the tray is closed, identify it once and update title, serial, region, cover, and disc art automatically.
 - Do not poll or reopen the optical drive during active gameplay. When a game shuts down and the launcher returns, force a fresh scan immediately.
