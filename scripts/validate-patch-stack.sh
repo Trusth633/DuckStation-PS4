@@ -25,8 +25,12 @@ apply_patch() {
                 echo "--- fullscreen_ui.cpp around initialization target ---"
                 nl -ba "$SRC/src/core/fullscreen_ui.cpp" | sed -n '630,660p'
             else
+                echo "--- cd_image.h around media-state declaration ---"
+                nl -ba "$SRC/src/util/cd_image.h" | sed -n '232,250p'
                 echo "--- cd_image_device.cpp around SCSI sense target ---"
-                nl -ba "$SRC/src/util/cd_image_device.cpp" | sed -n '1480,1530p'
+                nl -ba "$SRC/src/util/cd_image_device.cpp" | sed -n '1455,1525p'
+                echo "--- cd_image_device.cpp around media-state insertion target ---"
+                nl -ba "$SRC/src/util/cd_image_device.cpp" | sed -n '1685,1735p'
             fi
             return 1
         fi
