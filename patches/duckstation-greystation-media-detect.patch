@@ -17,9 +17,10 @@ diff --git a/src/util/cd_image.h b/src/util/cd_image.h
 diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 --- a/src/util/cd_image_device.cpp
 +++ b/src/util/cd_image_device.cpp
-@@ -1406,1 +1406,2 @@
+@@ -1405,2 +1405,3 @@
    bool Open(const char* filename, Error* error);
 +  static CDImage::DeviceMediaState GetMediaState(const char* filename);
+   bool ReadSubChannelQ(SubChannelQ* subq, const Index& index, LBA lba_in_index) override;
 @@ -1414,1 +1415,3 @@
 -  std::optional<u32> DoSCSICommand(std::span<const u8> cdb, std::span<u8> out_buffer);
 +  std::optional<u32> DoSCSICommand(std::span<const u8> cdb, std::span<u8> out_buffer,
