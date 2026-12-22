@@ -25,7 +25,7 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
    ImGuiFullscreen::BeginLayout();
 +  PollDiscHomeMedia();
  
-@@ -1362,72 +1375,173 @@
+@@ -1362,72 +1375,184 @@
 -void FullscreenUI::DrawLandingWindow()
 -{
 -  ImVec2 menu_pos, menu_size;
@@ -112,8 +112,13 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +    return;
 +
 +  s_disc_home_device_path = "/dev/cd1";
-+  if (!media_ready && !CDImage::IsDeviceReady(s_disc_home_device_path.c_str()))
-+    return;
++  if (!media_ready)
++  {
++    const auto media_state = CDImage::GetDeviceMediaState(s_disc_home_device_path.c_str());
++    if (media_state != CDImage::DeviceMediaState::Ready &&
++        media_state != CDImage::DeviceMediaState::Changed)
++      return;
++  }
 +
 +  s_disc_home_media_ready = true;
 +
@@ -131,9 +136,16 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +  {
 +    s_disc_home_last_probe_time = ImGui::GetTime();
 +    const bool drive_found = CDImage::IsDeviceName("/dev/cd1");
-+    const bool media_ready = drive_found && CDImage::IsDeviceReady("/dev/cd1");
++    const auto media_state = drive_found ? CDImage::GetDeviceMediaState("/dev/cd1")
++                                         : CDImage::DeviceMediaState::NoMedia;
 +    s_disc_home_drive_found = drive_found;
 +
++    // Unknown means a transport/CAM error: preserve the current game details.
++    if (media_state == CDImage::DeviceMediaState::Unknown)
++      return;
++
++    const bool media_ready = (media_state == CDImage::DeviceMediaState::Ready ||
++                              media_state == CDImage::DeviceMediaState::Changed);
 +    if (!s_disc_home_media_state_initialized)
 +    {
 +      s_disc_home_media_state_initialized = true;
@@ -141,19 +153,18 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +      if (media_ready)
 +        RefreshDiscHome(true);
 +    }
-+    else if (media_ready != s_disc_home_media_ready)
++    else if (media_state == CDImage::DeviceMediaState::Changed ||
++             (media_ready && !s_disc_home_media_ready))
 +    {
-+      s_disc_home_media_ready = media_ready;
-+      if (media_ready)
-+      {
-+        RefreshDiscHome(true);
-+      }
-+      else
-+      {
-+        s_disc_home_entry.reset();
-+        s_disc_home_device_path = drive_found ? "/dev/cd1" : std::string();
-+        s_cover_image_map.erase("/dev/cd1");
-+      }
++      s_disc_home_media_ready = true;
++      RefreshDiscHome(true);
++    }
++    else if (!media_ready && s_disc_home_media_ready)
++    {
++      s_disc_home_media_ready = false;
++      s_disc_home_entry.reset();
++      s_disc_home_device_path = drive_found ? "/dev/cd1" : std::string();
++      s_cover_image_map.erase("/dev/cd1");
 +    }
 +  }
 +
