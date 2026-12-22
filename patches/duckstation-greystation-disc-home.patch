@@ -1,7 +1,7 @@
 diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 --- a/src/core/fullscreen_ui.cpp
 +++ b/src/core/fullscreen_ui.cpp
-@@ -304,2 +304,11 @@
+@@ -304,2 +304,12 @@
  static void SwitchToLanding();
 +static void RefreshDiscHome(bool media_ready = false);
 +static void PollDiscHomeMedia();
@@ -11,22 +11,23 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +static bool s_disc_home_media_ready = false;
 +static bool s_disc_home_media_state_initialized = false;
 +static CDImage::DeviceMediaState s_disc_home_last_media_state = CDImage::DeviceMediaState::Unknown;
++static bool s_disc_home_refresh_after_system_destroyed = false;
 +static double s_disc_home_last_probe_time = 0.0;
  static ImGuiFullscreen::FileSelectorFilters GetDiscImageFilters();
-@@ -638,2 +647,5 @@
+@@ -638,2 +648,5 @@
    if (!System::IsValid())
 +  {
      SwitchToLanding();
 +    RefreshDiscHome();
 +  }
-@@ -708,1 +720,2 @@
+@@ -708,1 +721,2 @@
    SwitchToLanding();
-+  RefreshDiscHome();
-@@ -815,2 +828,3 @@
++  s_disc_home_refresh_after_system_destroyed = true;
+@@ -815,2 +829,3 @@
    ImGuiFullscreen::BeginLayout();
 +  PollDiscHomeMedia();
  
-@@ -1362,72 +1376,218 @@
+@@ -1362,72 +1377,231 @@
 -void FullscreenUI::DrawLandingWindow()
 -{
 -  ImVec2 menu_pos, menu_size;
@@ -154,7 +155,20 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +
 +static void PollDiscHomeMedia()
 +{
-+  if (System::IsValid() || (ImGui::GetTime() - s_disc_home_last_probe_time) < 1.0)
++  if (System::IsValid())
++    return;
++
++  // System::DestroySystem() notifies FullscreenUI before clearing System::IsValid().
++  // Defer this refresh until the next idle render, after the system is fully shut down.
++  if (s_disc_home_refresh_after_system_destroyed)
++  {
++    s_disc_home_refresh_after_system_destroyed = false;
++    RefreshDiscHome();
++    s_disc_home_last_probe_time = ImGui::GetTime();
++    return;
++  }
++
++  if ((ImGui::GetTime() - s_disc_home_last_probe_time) < 1.0)
 +    return;
 +
 +  s_disc_home_last_probe_time = ImGui::GetTime();
