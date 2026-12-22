@@ -7,6 +7,7 @@ The v1.0.1 package is branded **GreyStation** and must install alongside the use
 
 - SFO title: `GreyStation`.
 - Unique PS4 Title ID: `GRYS00001` (the current DuckStation package uses a different Title ID).
+- PS4 package version metadata increases with the semantic patch version (`v1.0.1` → `01.01`, `v1.0.2` → `01.02`) so later GreyStation packages can update the same app identity.
 - Package filename: `GreyStation-v1.0.1.pkg` for the first redesign release; subsequent packages follow `GreyStation-v1.0.X.pkg`.
 - Generate new `icon0.png`, `pic0.png`, and `pic1.png` artwork without reusing DuckStation's duck icon or branded artwork. Also generate `resources/images/greystation.png` and point the fullscreen UI logo texture at it.
 - Use a separate persistent data directory: `/data/GreyStation`. Do not read, overwrite, migrate, or delete `/data/DuckStation`; users may manually copy their own BIOS and game files if desired.
