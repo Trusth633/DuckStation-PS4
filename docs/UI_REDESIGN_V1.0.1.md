@@ -8,7 +8,7 @@ The v1.0.1 package is branded **GreyStation** and must install alongside the use
 - SFO title: `GreyStation`.
 - Unique PS4 Title ID: `GRYS00001` (the current DuckStation package uses a different Title ID).
 - Package filename: `GreyStation-vXX.YY.pkg`; CI artifacts and release names must also use GreyStation.
-- Generate new `icon0.png`, `pic0.png`, and `pic1.png` artwork without reusing DuckStation's duck icon or branded artwork.
+- Generate new `icon0.png`, `pic0.png`, and `pic1.png` artwork without reusing DuckStation's duck icon or branded artwork. Also generate `resources/images/greystation.png` and point the fullscreen UI logo texture at it.
 - Use a separate persistent data directory: `/data/GreyStation`. Do not read, overwrite, migrate, or delete `/data/DuckStation`; users may manually copy their own BIOS and game files if desired.
 - Keep internal upstream build target names (for example `duckstation-nogui`) unchanged unless a technical reason requires otherwise; these are not the installed app identity.
 
@@ -86,7 +86,7 @@ Advanced/global settings remain under SYSTEM rather than cluttering the disc scr
 - `src/core/fullscreen_ui.h`: add declarations only if required by the implementation.
 - `src/core/game_list.cpp/.h`: prefer existing metadata and cover helpers; avoid changes unless a narrowly scoped helper is required.
 - `patches/duckstation-ps4.patch`: keep UI changes as a narrow, reviewable diff against the pinned upstream source.
-- `patches/duckstation-greystation-branding.patch`: apply the GreyStation user-facing name changes after the PS4 and CD patches.
+- `patches/duckstation-greystation-branding.patch`: apply the GreyStation user-facing name and in-app logo changes after the PS4 and CD patches.
 - `patches/duckstation-ps4-cd.patch`: do not modify; keep it byte-for-byte identical.
 
 ## Safety and compatibility
