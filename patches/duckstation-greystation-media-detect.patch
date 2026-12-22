@@ -62,8 +62,10 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
                 cdb[0], status, ccb.csio.scsi_status, out_buffer.size(), transferred, ccb.csio.resid);
      return transferred;
 @@ -1494,3 +1514,21 @@
-     if (sense_size >= 3)
-     {
+-    if (sense_size >= 14)
+-    {
++    if (sense_size >= 3)
++    {
 +      const u8 response_code = ccb.csio.sense_data[0] & 0x7F;
 +      if ((response_code == 0x70 || response_code == 0x71) && sense_size >= 14)
 +      {
@@ -79,9 +81,9 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +        if (asc)
 +          *asc = ccb.csio.sense_data[2];
 +      }
-+     }
-+     if (sense_size >= 14)
-+     {
++    }
++    if (sense_size >= 14)
++    {
        m_last_scsi_error += fmt::format(" SK={:X} ASC={:02X} ASCQ={:02X}",
 @@ -1500,6 +1538,9 @@
    }
