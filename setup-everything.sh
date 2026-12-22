@@ -108,10 +108,10 @@ fi
 step "6/9  zlib, zstd, libpng, libjpeg-turbo, libwebp, FreeType, glslang, curl and Mbed TLS for the PS4"
 "$HERE/scripts/build-deps.sh"
 
-step "7/9  DuckStation (RSDuck's Switch fork) and the PS4 patch"
+step "7/9  GreyStation (based on RSDuck's DuckStation fork) and PS4 patches"
 "$HERE/scripts/prepare-source.sh"
 
-step "8/9  Building DuckStation for PS4"
+step "8/9  Building GreyStation for PS4"
 "$HERE/scripts/configure-duckstation.sh" > "$PS4_BUILD_ROOT/logs/configure.log" 2>&1 || {
     tail -40 "$PS4_BUILD_ROOT/logs/configure.log"; fail "configure failed (logs/configure.log)"; }
 "$HERE/scripts/build-duckstation.sh" || fail "the build failed: the errors are above, the whole log is $PS4_BUILD_ROOT/logs/build.log"
