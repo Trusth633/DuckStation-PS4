@@ -71,7 +71,7 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +      if (asc)
 +        *asc = ccb.csio.sense_data[12];
        m_last_scsi_error += fmt::format(" SK={:X} ASC={:02X} ASCQ={:02X}",
-@@ -1502,5 +1517,7 @@
+@@ -1502,6 +1517,8 @@
    }
 -  Log_ErrorFmt("SCSI opcode {:02X}: {}", cdb[0], m_last_scsi_error);
 -  Log_ErrorFmt("SCSI opcode {:02X} failed: CAM status {:X}, SCSI status {:02X}, residual {}, sense residual {}, autosense valid {}",
