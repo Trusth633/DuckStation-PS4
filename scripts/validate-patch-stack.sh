@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+COMMIT="a7feccf54eadf6a54bebbf90ff1b4f327716c9ec"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+SRC="$TMP/duckstation"
+
+echo "Fetching pinned RSDuck source $COMMIT"
+git clone --quiet --filter=blob:none --no-checkout https://github.com/RSDuck/duckstation.git "$SRC"
+git -C "$SRC" fetch --quiet --depth 1 origin "$COMMIT"
+git -C "$SRC" checkout --quiet --detach FETCH_HEAD
+
+apply_patch() {
+    local patch="$ROOT/patches/$1"
+    echo "Checking and applying $1"
+    git -C "$SRC" apply --check --whitespace=nowarn "$patch"
+    git -C "$SRC" apply --whitespace=nowarn "$patch"
+}
+
+apply_patch duckstation-ps4.patch
+apply_patch duckstation-ps4-cd.patch
+apply_patch duckstation-greystation-media-detect.patch
+apply_patch duckstation-greystation-branding.patch
+apply_patch duckstation-greystation-disc-home.patch
+
+echo "Checking resulting source diff"
+git -C "$SRC" diff --check
+
+echo "Checking shell script syntax"
+bash -n "$ROOT/setup-everything.sh"
+bash -n "$ROOT/scripts/prepare-source.sh"
+bash -n "$ROOT/scripts/package-duckstation.sh"
+bash -n "$ROOT/scripts/make-pkg.sh"
+
+echo "Checking Python script syntax"
+python3 -m py_compile "$ROOT"/scripts/*.py
+
+echo "Checking GreyStation-specific invariants"
+grep -Fq 'CDImage::GetDeviceMediaState' "$SRC/src/util/cd_image_device.cpp"
+grep -Fq '"/dev/cd1"' "$SRC/src/core/fullscreen_ui.cpp"
+grep -Fq 'GRYS00001' "$ROOT/scripts/package-duckstation.sh"
+! grep -Fq 'devices.front()' "$ROOT/patches/duckstation-greystation-media-detect.patch"
+
+echo "Patch stack and build-script syntax checks passed."
