@@ -7,9 +7,14 @@ BUILD="$PSB/build/duckstation"
 SRC="${DS_SRC:-$PSB/src/duckstation-nx}"
 EBOOT="$BUILD/src/duckstation-nogui/duckstation-nogui_eboot/eboot.bin"
 ELF="$BUILD/bin/duckstation-nogui"
-VERSION="${DS_VERSION:-00.05}"
 RELEASE_VERSION="${GREYSTATION_VERSION:-1.0.1}"
-[[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "GREYSTATION_VERSION must look like 1.0.1" >&2; exit 1; }
+[[ "$RELEASE_VERSION" =~ ^[0-9]{1,2}\.0\.[0-9]{1,2}$ ]] || { echo "GREYSTATION_VERSION must look like 1.0.1 (vMAJOR.0.PATCH)" >&2; exit 1; }
+if [ -n "${DS_VERSION:-}" ]; then
+    VERSION="$DS_VERSION"
+else
+    IFS=. read -r GS_MAJOR GS_MINOR GS_PATCH <<< "$RELEASE_VERSION"
+    VERSION="$(printf '%02d.%02d' "$GS_MAJOR" "$GS_PATCH")"
+fi
 
 [ -f "$EBOOT" ] || { echo "missing $EBOOT: build first" >&2; exit 1; }
 [ "$EBOOT" -nt "$ELF" ] || { echo "$EBOOT is older than the ELF: the last build failed" >&2; exit 1; }
