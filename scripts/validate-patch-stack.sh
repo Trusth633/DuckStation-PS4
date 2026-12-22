@@ -70,6 +70,9 @@ grep -Fq '"/dev/cd1"' "$SRC/src/core/fullscreen_ui.cpp"
 grep -Fq 'GRYS00001' "$ROOT/scripts/package-duckstation.sh"
 ! grep -Fq 'devices.front()' "$ROOT/patches/duckstation-greystation-media-detect.patch"
 
+echo "Remaining product-name references in visible UI sources:"
+grep -n "DuckStation" "$SRC/src/core/fullscreen_ui.cpp" "$SRC/src/duckstation-nogui/ps4_nogui_platform.cpp" || true
+
 echo "Reversing the applied patch stack in reverse order"
 (cd "$SRC" && patch --silent --reverse -p1 < "$ROOT/patches/duckstation-greystation-disc-home.patch")
 git -C "$SRC" apply --unidiff-zero --reverse "$ROOT/patches/duckstation-greystation-branding.patch"
