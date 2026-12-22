@@ -14,8 +14,12 @@ git -C "$SRC" checkout --quiet --detach FETCH_HEAD
 
 apply_patch() {
     local patch="$ROOT/patches/$1"
+    local -a patch_flags=(--whitespace=nowarn)
+    if [ "$1" = "duckstation-greystation-branding.patch" ]; then
+        patch_flags+=(--unidiff-zero)
+    fi
     echo "Checking and applying $1"
-    if ! git -C "$SRC" apply --verbose --check --whitespace=nowarn "$patch"; then
+    if ! git -C "$SRC" apply --verbose --check "${patch_flags[@]}" "$patch"; then
         if [ "$1" = "duckstation-greystation-branding.patch" ]; then
             echo "--- fullscreen_ui.cpp around branding target ---"
             nl -ba "$SRC/src/core/fullscreen_ui.cpp" | sed -n '910,928p'
@@ -24,7 +28,7 @@ apply_patch() {
         fi
         return 1
     fi
-    git -C "$SRC" apply --whitespace=nowarn "$patch"
+    git -C "$SRC" apply "${patch_flags[@]}" "$patch"
 }
 
 apply_patch duckstation-ps4.patch
