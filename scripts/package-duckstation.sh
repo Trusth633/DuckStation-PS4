@@ -8,6 +8,8 @@ SRC="${DS_SRC:-$PSB/src/duckstation-nx}"
 EBOOT="$BUILD/src/duckstation-nogui/duckstation-nogui_eboot/eboot.bin"
 ELF="$BUILD/bin/duckstation-nogui"
 VERSION="${DS_VERSION:-00.05}"
+RELEASE_VERSION="${GREYSTATION_VERSION:-1.0.1}"
+[[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "GREYSTATION_VERSION must look like 1.0.1" >&2; exit 1; }
 
 [ -f "$EBOOT" ] || { echo "missing $EBOOT: build first" >&2; exit 1; }
 [ "$EBOOT" -nt "$ELF" ] || { echo "$EBOOT is older than the ELF: the last build failed" >&2; exit 1; }
@@ -27,12 +29,12 @@ cp /etc/ssl/certs/ca-certificates.crt "$STAGE/resources/cacert.pem"
 find "$STAGE" -type d -empty -delete
 
 PKG="$(SFO_STYLE=plain NO_RIGHT_SPRX=1 DOLPHIN_PS4_MODULES_DIR=/nonexistent "$HERE/make-pkg.sh" "$STAGE" GRYS00001 "GreyStation" "$VERSION" GREYSTATIONPS4 "$PSB/out" | tail -1)"
-NAME="GreyStation-v$VERSION.pkg"
+NAME="GreyStation-v$RELEASE_VERSION.pkg"
 DEST="${PKG_OUT:-$HERE/../out}"
 mkdir -p "$DEST"
 mv -f "$PKG" "$DEST/$NAME" && sync
 
 mkdir -p "$PSB/oelf"
-cp "$BUILD/src/duckstation-nogui/duckstation-nogui_eboot/duckstation-nogui.oelf" "$PSB/oelf/greystation-v$VERSION.oelf" 2>/dev/null || true
-cp "$ELF" "$PSB/oelf/greystation-v$VERSION.elf"
+cp "$BUILD/src/duckstation-nogui/duckstation-nogui_eboot/duckstation-nogui.oelf" "$PSB/oelf/greystation-v$RELEASE_VERSION.oelf" 2>/dev/null || true
+cp "$ELF" "$PSB/oelf/greystation-v$RELEASE_VERSION.elf"
 echo "package: $DEST/$NAME"
