@@ -61,7 +61,11 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +      Log_DevFmt("SCSI opcode {:02X} completed: CAM status {:X}, SCSI status {:02X}, requested {}, transferred {}, residual {}",
                 cdb[0], status, ccb.csio.scsi_status, out_buffer.size(), transferred, ccb.csio.resid);
      return transferred;
-@@ -1494,6 +1514,25 @@
+@@ -1490,11 +1510,30 @@
+   if (status & PS4_CAM_AUTOSNS_VALID)
+   {
+     const u32 sense_size = sizeof(ccb.csio.sense_data) -
+                            std::min<u32>(ccb.csio.sense_resid, sizeof(ccb.csio.sense_data));
 -    if (sense_size >= 14)
 -    {
 -      m_last_scsi_error += fmt::format(" SK={:X} ASC={:02X} ASCQ={:02X}",
@@ -93,6 +97,7 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +                                           ccb.csio.sense_data[2], ccb.csio.sense_data[3]);
 +      }
 +    }
+   }
 @@ -1500,6 +1539,9 @@
    }
 -  Log_ErrorFmt("SCSI opcode {:02X}: {}", cdb[0], m_last_scsi_error);
