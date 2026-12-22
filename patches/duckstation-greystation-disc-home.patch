@@ -1,7 +1,7 @@
 diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 --- a/src/core/fullscreen_ui.cpp
 +++ b/src/core/fullscreen_ui.cpp
-@@ -304,2 +304,12 @@
+@@ -304,2 +304,14 @@
  static void SwitchToLanding();
 +namespace FullscreenUI
 +{
@@ -16,20 +16,20 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +static bool s_disc_home_refresh_after_system_destroyed = false;
 +static double s_disc_home_last_probe_time = 0.0;
  static ImGuiFullscreen::FileSelectorFilters GetDiscImageFilters();
-@@ -638,2 +648,5 @@
+@@ -638,2 +650,5 @@
    if (!System::IsValid())
 +  {
      SwitchToLanding();
 +    RefreshDiscHome();
 +  }
-@@ -708,1 +721,2 @@
+@@ -708,1 +723,2 @@
    SwitchToLanding();
 +  s_disc_home_refresh_after_system_destroyed = true;
-@@ -815,2 +829,3 @@
+@@ -815,2 +831,3 @@
    ImGuiFullscreen::BeginLayout();
 +  PollDiscHomeMedia();
  
-@@ -1362,72 +1377,231 @@
+@@ -1362,72 +1379,233 @@
 -void FullscreenUI::DrawLandingWindow()
 -{
 -  ImVec2 menu_pos, menu_size;
