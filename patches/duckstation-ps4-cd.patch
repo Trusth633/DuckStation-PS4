@@ -680,6 +680,11 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +  return ret;
 +}
 +
++CDImage::DeviceMediaState CDImage::GetDeviceMediaState(const char* filename)
++{
++  return CDImageDevicePS4::GetMediaState(filename);
++}
++
 +bool CDImage::IsDeviceName(const char* filename)
 +{
 +  if (!IsPS4CDDeviceName(filename))
