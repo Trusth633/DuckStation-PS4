@@ -1,44 +1,31 @@
 diff --git a/src/util/cd_image.h b/src/util/cd_image.h
 --- a/src/util/cd_image.h
 +++ b/src/util/cd_image.h
-@@ -237,4 +237,7 @@
+@@ -239,3 +239,6 @@
    /// Returns true if the specified filename is a CD-ROM device name.
    static bool IsDeviceName(const char* filename);
 +
 +  /// Performs a lightweight media-presence check without opening the disc image or reading its TOC.
 +  static bool IsDeviceReady(const char* filename);
  
-   // Opening disc image.
 diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 --- a/src/util/cd_image_device.cpp
 +++ b/src/util/cd_image_device.cpp
-@@ -1393,8 +1393,9 @@
- public:
-   CDImageDevicePS4() = default;
-   ~CDImageDevicePS4() override
-@@
+@@ -1405,1 +1405,2 @@
    bool Open(const char* filename, Error* error);
 +  static bool IsMediaReady(const char* filename);
-   bool ReadSubChannelQ(SubChannelQ* subq, const Index& index, LBA lba_in_index) override;
-   bool HasNonStandardSubchannel() const override;
-@@ -1413,7 +1414,8 @@
- private:
+@@ -1413,1 +1414,2 @@
 -  std::optional<u32> DoSCSICommand(std::span<const u8> cdb, std::span<u8> out_buffer);
 +  std::optional<u32> DoSCSICommand(std::span<const u8> cdb, std::span<u8> out_buffer,
 +                                   u32 timeout_ms = 15000);
-   std::optional<u32> DoSCSIRead(LBA lba, SCSIReadMode read_mode);
-@@ -1448,7 +1450,7 @@
-   ccb.csio.ccb_h.flags = (out_buffer.empty() ? PS4_CAM_DIR_NONE : PS4_CAM_DIR_IN) | PS4_CAM_DEV_QFRZDIS;
-   ccb.csio.tag_action = PS4_MSG_SIMPLE_Q_TAG;
--  ccb.csio.ccb_h.timeout = 15000;
-+  ccb.csio.ccb_h.timeout = timeout_ms;
-@@ -1413,7 +1415,8 @@
+@@ -1433,1 +1434,2 @@
 -std::optional<u32> CDImageDevicePS4::DoSCSICommand(std::span<const u8> cdb, std::span<u8> out_buffer)
 +std::optional<u32> CDImageDevicePS4::DoSCSICommand(std::span<const u8> cdb, std::span<u8> out_buffer,
 +                                                   u32 timeout_ms)
- {
-   if (m_pass_fd < 0 || cdb.empty() || cdb.size() > 16)
-@@ -1666,6 +1668,26 @@
+@@ -1448,1 +1450,1 @@
+-  ccb.csio.ccb_h.timeout = 15000;
++  ccb.csio.ccb_h.timeout = timeout_ms;
+@@ -1666,2 +1668,22 @@
    return Seek(1, Position{0, 0, 0});
  }
  
@@ -65,7 +52,7 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +}
 +
  std::optional<u32> CDImageDevicePS4::DoSCSIRead(LBA lba, SCSIReadMode read_mode)
-@@ -1793,6 +1815,11 @@
+@@ -1793,4 +1815,9 @@
    return ret;
  }
  
@@ -75,7 +62,9 @@ diff --git a/src/util/cd_image_device.cpp b/src/util/cd_image_device.cpp
 +}
 +
  bool CDImage::IsDeviceName(const char* filename)
-@@ -1825,6 +1852,11 @@
+@@ -1825,4 +1850,9 @@
+ bool CDImage::IsDeviceName(const char* filename)
+ {
    return false;
  }
  
