@@ -20,7 +20,7 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 @@ -708,1 +718,2 @@
    SwitchToLanding();
 +  RefreshDiscHome();
-@@ -1362,72 +1373,139 @@
+@@ -1362,72 +1373,169 @@
 -void FullscreenUI::DrawLandingWindow()
 -{
 -  ImVec2 menu_pos, menu_size;
@@ -122,6 +122,36 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +
 +void FullscreenUI::DrawLandingWindow()
 +{
++  if (!System::IsValid() && (ImGui::GetTime() - s_disc_home_last_probe_time) >= 1.0)
++  {
++    s_disc_home_last_probe_time = ImGui::GetTime();
++    const bool drive_found = CDImage::IsDeviceName("/dev/cd1");
++    const bool media_ready = drive_found && CDImage::IsDeviceReady("/dev/cd1");
++    s_disc_home_drive_found = drive_found;
++
++    if (!s_disc_home_media_state_initialized)
++    {
++      s_disc_home_media_state_initialized = true;
++      s_disc_home_media_ready = media_ready;
++      if (media_ready)
++        RefreshDiscHome(true);
++    }
++    else if (media_ready != s_disc_home_media_ready)
++    {
++      s_disc_home_media_ready = media_ready;
++      if (media_ready)
++      {
++        RefreshDiscHome(true);
++      }
++      else
++      {
++        s_disc_home_entry.reset();
++        s_disc_home_device_path = drive_found ? "/dev/cd1" : std::string();
++        s_cover_image_map.erase("/dev/cd1");
++      }
++    }
++  }
++
 +  ImVec2 menu_pos, menu_size;
 +  DrawLandingTemplate(&menu_pos, &menu_size);
 +
@@ -193,7 +223,7 @@ diff --git a/src/core/fullscreen_ui.cpp b/src/core/fullscreen_ui.cpp
 +      ImGui::PopFont();
 +      ImGui::TextWrapped(FSUI_CSTR("Insert a PS1 CD and open then close the USB drive to identify it."));
 +    }
-++
++
 +    ImGui::EndGroup();
 +  }
 +  EndFullscreenWindow();
