@@ -9,6 +9,7 @@ on:
       - "fix/greystation-no-exceptions-ui"
       - "fix/greystation-detect-disc-on-all-drives"
       - "feature/greystation-clean-ui-direct-boot"
+      - "feature/greystation-ps1-bios-ui"
 
 permissions:
   contents: read
@@ -50,10 +51,10 @@ jobs:
               "single landing window definition": source.count("void FullscreenUI::DrawLandingWindow()") == 1,
               "L1 navigation": "ImGuiKey_GamepadL1" in source,
               "R1 navigation": "ImGuiKey_GamepadR1" in source,
-              "library action": 'ImGui::Button("OPEN"' in source,
-              "save-state action": 'ImGui::Button("LOAD"' in source,
-              "settings action": 'ImGui::Button("OPEN"' in source,
-              "no broken style-stack conditional": "const bool selected = (i == selected_tab);" in source,
+              "library action": 'ImGui::Button("OPEN LIBRARY"' in source,
+              "memory card menu": 'ImGui::Button(menu_items[i]' in source and '"MEMORY CARD"' in source,
+              "settings action": 'ImGui::Button("OPEN SETTINGS"' in source,
+              "balanced menu style stack": "ImGui::PopStyleColor(4);" in source and "ImGui::PushStyleColor(ImGuiCol_ButtonHovered" in source,
               "asynchronous physical disc probe": "std::async(std::launch::async" in source,
               "probe all optical drives": "std::vector<std::string> paths;" in ui_patch and "for (const std::string& path : paths)" in ui_patch and "devices.front()" not in ui_patch,
               "no exception syntax in UI patch": not re.search(r"^\s*(try|catch)\b", source[source.index("void FullscreenUI::DrawLandingWindow()"):source.index("void FullscreenUI::DrawStartGameWindow()")], re.M),
@@ -62,7 +63,10 @@ jobs:
               "disc artwork fallback": "s_fallback_disc_texture.get()" in source,
               "physical disc direct boot": "DoStartDisc(path);" in ui_patch and 'std::string("/dev/cd1")' in ui_patch,
               "no start-game picker fallback": "MainWindowType::StartGame" not in source[source.index("void FullscreenUI::DrawLandingWindow()"):source.index("void FullscreenUI::DrawStartGameWindow()")],
-              "compact clean navigation": "LayoutScale(ImVec2(118.0f, 38.0f))" in source,
+              "PS1 BIOS outlined main menu": '"MAIN MENU"' in source and "greystation_ps1_bios_home" in source,
+              "PS1 BIOS glossy spheres": "draw_sphere(pt(360.0f, 170.0f)" in source,
+              "PS1 BIOS pixel splash": "draw_pixel_splash(pt(menu_x + 165.0f, y + 34.0f), true)" in source,
+              "direct CD start action": 'ImGui::Button("START GAME"' in source,
               "boot waits for disc probe": source.count("FullscreenUI::WaitForGreyStationDiscProbe();") == 2,
               "probe completion signal": "s_greystation_disc_probe_cv.notify_all();" in source,
               "probe activity barrier": "s_greystation_disc_probe_active.load(std::memory_order_acquire)" in source,
