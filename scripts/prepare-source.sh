@@ -33,6 +33,7 @@ git -C "$SRC" apply --whitespace=nowarn "$CD_PATCH"
 echo "  GreyStation: PS4 physical CD patch applied"
 git -C "$SRC" apply --unidiff-zero --whitespace=nowarn "$BRAND_PATCH"
 echo "  GreyStation: product branding patch applied"
+# Keep the landing UI compatible with the PS4 target, which builds with C++ exceptions disabled.
 git -C "$SRC" apply --unidiff-zero --whitespace=nowarn "$UI_PATCH"
 echo "  GreyStation: simplified controller UI patch applied"
 
