@@ -42,6 +42,7 @@ jobs:
           bash -n scripts/prepare-source.sh
           python3 - <<'PY'
           from pathlib import Path
+          import re
           source = Path("/tmp/duckstation/src/core/fullscreen_ui.cpp").read_text()
           checks = {
               "single landing window definition": source.count("void FullscreenUI::DrawLandingWindow()") == 1,
@@ -52,7 +53,7 @@ jobs:
               "settings action": 'ImGui::Button("OPEN"' in source,
               "no broken style-stack conditional": "const bool selected = (i == selected_tab);" in source,
               "asynchronous physical disc probe": "std::async(std::launch::async" in source,
-              "no exception syntax in UI patch": "try" not in source[source.index("void FullscreenUI::DrawLandingWindow()"):source.index("void FullscreenUI::DrawStartGameWindow()")] and "catch" not in source[source.index("void FullscreenUI::DrawLandingWindow()"):source.index("void FullscreenUI::DrawStartGameWindow()")],
+              "no exception syntax in UI patch": not re.search(r"^\\s*(try|catch)\\b", source[source.index("void FullscreenUI::DrawLandingWindow()"):source.index("void FullscreenUI::DrawStartGameWindow()")], re.M),
               "disc metadata detection": "GameList::PopulateEntryFromPath(path, entry.get())" in source,
               "existing cover lookup reused": "GameList::GetCoverImagePath(s_greystation_disc_entry->path" in source,
               "disc artwork fallback": "s_fallback_disc_texture.get()" in source,
