@@ -49,7 +49,7 @@ Advanced/global settings remain under SYSTEM rather than cluttering the disc scr
 
 - Reuse `GameList::PopulateEntryFromPath(device_path, &entry)`. The existing implementation delegates to `GetDiscListEntry()`, opens the supplied path with `CDImage::Open()`, reads game details through `System::GetGameDetailsFromImage()`, and resolves the game database entry. Validate this exact path on PS4 before relying on it in the UI.
 - `CDImage::GetDeviceList()` only enumerates device nodes such as `/dev/cd0`; it does not prove that a disc is inserted.
-- The PS4 CD patch's `CDImageDevicePS4::Open()` issues TEST UNIT READY, reads the TOC, and determines the read mode. It does not preload the whole disc. Metadata identification then reads the sectors needed by the existing game-details function.
+- The PS4 CD patch's `CDImageDevicePS4::Open()` issues TEST UNIT READY, reads the TOC, and determines the read mode. It does not preload the whole disc. `System::GetGameDetailsFromImage()` then uses `IsoReader` to read the executable and primary volume descriptor and computes the game hash; it does not read the entire disc. This is the intended metadata path for the launcher.
 - Reuse `GameList::GetCoverImagePathForEntry()` for box art. Existing cover lookup checks serial-based assets first in the configured covers directory, then title-based assets.
 - Add a separate optional local disc-art lookup by exact game serial, with generic disc artwork as fallback. Document the directory and accepted formats when implementing it.
 - Do not require internet access on the console. Missing artwork must never block detection or launching.
