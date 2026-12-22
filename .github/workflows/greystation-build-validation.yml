@@ -1,0 +1,57 @@
+name: GreyStation PS4 package validation
+
+on:
+  push:
+    branches:
+      - "feature/greystation-complete-native-ui"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - name: Get the source
+        uses: actions/checkout@v4
+
+      - name: Make room on the disk
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
+
+      - name: Restore the PS4 toolchain from earlier runs
+        uses: actions/cache@v4
+        with:
+          path: ~/dk64-build
+          key: greystation-ps4-toolchain-${{ hashFiles('toolchain/**', 'port/**', 'patches/mesa-ps4.patch', 'patches/duckstation-*.patch', 'scripts/prepare-source.sh', 'scripts/package-duckstation.sh', 'scripts/make-art.py', 'scripts/build-mesa.sh', 'scripts/build-deps.sh', 'cmake/ps4-deps.cmake') }}
+
+      - name: Build GreyStation for PS4
+        env:
+          PKG_OUT: ${{ github.workspace }}/out
+        run: |
+          export GREYSTATION_VERSION="1.0.2"
+          ./setup-everything.sh
+          PKG="$(find out -maxdepth 1 -type f -name '*.pkg' -print -quit)"
+          test -n "$PKG"
+          TARGET="out/GreyStation-v1.0.2-build-${GITHUB_RUN_NUMBER}-CAM-ABI.pkg"
+          if [ "$PKG" != "$TARGET" ]; then
+            mv "$PKG" "$TARGET"
+          fi
+          test -f "$TARGET"
+
+      - name: Keep the build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: greystation-build-logs
+          path: ~/dk64-build/logs/
+          if-no-files-found: ignore
+
+      - name: Keep the package
+        uses: actions/upload-artifact@v4
+        with:
+          name: GreyStation-PS4-build-${{ github.run_number }}-CAM-ABI
+          path: out/*.pkg
+          if-no-files-found: error
