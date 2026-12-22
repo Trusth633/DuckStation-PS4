@@ -7,7 +7,7 @@ The v1.0.1 package is branded **GreyStation** and must install alongside the use
 
 - SFO title: `GreyStation`.
 - Unique PS4 Title ID: `GRYS00001` (the current DuckStation package uses a different Title ID).
-- Package filename: `GreyStation-vXX.YY.pkg`; CI artifacts and release names must also use GreyStation.
+- Package filename: `GreyStation-v1.0.1.pkg` for the first redesign release; subsequent packages follow `GreyStation-v1.0.X.pkg`.
 - Generate new `icon0.png`, `pic0.png`, and `pic1.png` artwork without reusing DuckStation's duck icon or branded artwork. Also generate `resources/images/greystation.png` and point the fullscreen UI logo texture at it.
 - Use a separate persistent data directory: `/data/GreyStation`. Do not read, overwrite, migrate, or delete `/data/DuckStation`; users may manually copy their own BIOS and game files if desired.
 - Keep internal upstream build target names (for example `duckstation-nogui`) unchanged unless a technical reason requires otherwise; these are not the installed app identity.
@@ -32,21 +32,21 @@ The DISC page is not the library. It represents the actual disc currently insert
 
 ## DISC home screen
 
-- At startup, identify the disc in the optical drive before presenting the finished home screen where practical. Show a short "Detecting disc..." state while identification is running.
+- At startup, scan the first available optical device once and identify its disc before drawing the home screen. The first implementation performs this metadata scan synchronously; it does not preload the full disc.
 - When a disc is recognized, show its title, serial, region, prominent box cover, and a separate disc image if a reliable local image exists.
 - Show the optical drive/media status clearly.
 - Provide one prominent PLAY action and a secondary GAME SETTINGS action.
 - PLAY must boot the exact detected `/dev/cdN` device path. It must not launch a library copy, create an ISO/BIN/CHD, or preload the entire disc.
-- If no disc is inserted, show "NO DISC INSERTED", a short connection hint, and a disabled PLAY action.
+- If no disc is identified, show "NO DISC OR UNRECOGNISED DISC", a short connection hint, and no PLAY action. If no optical device exists, show "NO OPTICAL DRIVE FOUND".
 - If a disc is readable but not identified, show generic PS1 cover/disc artwork and only reliable metadata. Never guess artwork from a partial title or serial.
 - A manual REFRESH action must always be available as a fallback.
 
 ## Automatic disc-change detection
 
-- While the launcher is idle, automatically detect when the user removes or replaces the physical disc and refresh the title, serial, region, cover, disc art, media status, and PLAY availability without restarting the application.
-- If automatic polling is added later, use a throttled interval (never per-frame) and only a separately reviewed lightweight media-presence probe.
-- **Do not call `GameList::PopulateEntryFromPath()` on every polling tick.** The current PS4 `CDImageDevicePS4::Open()` path performs TEST UNIT READY, reads the TOC, selects a read mode, and probes sector-read support. Repeating that full open/identification path every 2–3 seconds would unnecessarily exercise the optical drive.
-- The current first pass deliberately uses startup/return-from-game scans plus a manual REFRESH button. Automatic disc-change detection remains a follow-up because the current PS4 open path performs TEST UNIT READY, TOC reading, and sector-read-mode probing; repeatedly opening the device is not yet proven safe.
+- Automatic detection of a disc swap while the launcher is idle is not implemented in this first pass.
+- Before adding automatic polling, implement and review a lightweight media-presence probe that does not repeat the full device-open sequence.
+- **Do not call `GameList::PopulateEntryFromPath()` on every polling tick.** The current PS4 `CDImageDevicePS4::Open()` path performs TEST UNIT READY, reads the TOC, selects a read mode, and probes sector-read support. Repeating that full open/identification path would unnecessarily exercise the optical drive.
+- The current first pass scans at startup, scans again after gameplay closes, and offers a manual REFRESH button. Automatic disc-change detection remains a follow-up because repeatedly opening the device is not yet proven safe.
 - Compare a stable identity (device path plus resolved serial/hash and, where needed, TOC-derived information) before updating the screen. Do not reload artwork if the disc identity has not changed.
 - Do not poll or reopen the optical drive during active gameplay. When a game shuts down and the launcher returns, force a fresh scan immediately.
 - If polling proves unreliable on the PS4 hardware, retain manual REFRESH and clearly report the limitation rather than risking the working CD path.
@@ -67,14 +67,14 @@ Advanced/global settings remain under SYSTEM rather than cluttering the disc scr
 - `CDImage::GetDeviceList()` only enumerates device nodes such as `/dev/cd0`; it does not prove that a disc is inserted.
 - The PS4 CD patch's `CDImageDevicePS4::Open()` issues TEST UNIT READY, reads the TOC, and determines the read mode. It does not preload the whole disc. `System::GetGameDetailsFromImage()` then uses `IsoReader` to read the executable and primary volume descriptor and computes the game hash; it does not read the entire disc. This is the intended metadata path for the launcher.
 - Reuse `GameList::GetCoverImagePathForEntry()` for box art. Existing cover lookup checks serial-based assets first in the configured covers directory, then title-based assets.
-- Add a separate optional local disc-art lookup by exact game serial, with generic disc artwork as fallback. Document the directory and accepted formats when implementing it.
+- Optional local disc art is read from `/data/GreyStation/discart/<serial>.png`, keyed by the exact game serial. The generic disc texture is used when no local image exists.
 - Do not require internet access on the console. Missing artwork must never block detection or launching.
 
 ## Confirmed repository architecture
 
 - The PS4 build uses `duckstation-nogui` and the core `FullscreenUI`; the Qt frontend is not the PS4 UI integration point.
 - `NoGUIHost::CPUThreadEntryPoint()` initializes `FullscreenUI`. While idle, `CPUThreadMainLoop()` pumps UI events and renders frames.
-- `FullscreenUI::Initialize()` currently selects `MainWindowType::Landing` when no game is running. `DrawLandingWindow()` currently shows the generic Game List / Start Game / Settings / Exit menu. This is the startup screen to replace with the DISC page.
+- `FullscreenUI::Initialize()` selects `MainWindowType::Landing` when no game is running. The v1.0.1 launcher patch replaces the generic landing menu with the DISC-first page.
 - `FullscreenUI::Render()` dispatches the landing screen. `FullscreenUI::OnSystemDestroyed()` returns to it after a game closes, making it the natural point to force a new disc scan.
 - The PS4 patch already extends the library screen with a controller-driven Game Carousel and cover rendering. Reuse its UI and artwork-cache patterns, but keep the physical-disc page separate from the library.
 - `FullscreenUI::DoStartDisc(std::string path)` already boots the exact path using `System::BootSystem()`. The new PLAY action should reuse this flow with the detected `/dev/cdN` path.
@@ -82,7 +82,7 @@ Advanced/global settings remain under SYSTEM rather than cluttering the disc scr
 
 ## Implementation targets
 
-- `src/core/fullscreen_ui.cpp`: make DISC the default landing page; implement its artwork, metadata, state display, navigation, PLAY, GAME SETTINGS, and REFRESH actions; add throttled idle-only media detection.
+- `patches/duckstation-greystation-disc-home.patch`: add the DISC-first landing screen, startup/return scans, metadata, cover and optional disc-art display, navigation, PLAY, GAME SETTINGS, and REFRESH actions. Automatic idle media-change detection remains pending a safe probe.
 - `src/core/fullscreen_ui.h`: add declarations only if required by the implementation.
 - `src/core/game_list.cpp/.h`: prefer existing metadata and cover helpers; avoid changes unless a narrowly scoped helper is required.
 - `patches/duckstation-ps4.patch`: keep UI changes as a narrow, reviewable diff against the pinned upstream source.
