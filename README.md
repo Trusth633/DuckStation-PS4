@@ -43,7 +43,7 @@ GreyStation installs as a separate PS4 application with its own Title ID (`GRYS0
 | Settings | `/data/GreyStation/settings.ini` |
 | Per-game settings | `/data/GreyStation/gamesettings/` |
 | Memory cards / save states | `/data/GreyStation/memcards/`, `/data/GreyStation/savestates/` |
-| Logs | `/data/GreyStation/greystation.log` and `ps4.log`, crashes in `crash.log`, freezes in `freeze.log` |
+| Logs | `/data/GreyStation/duckstation.log` and `ps4.log`, crashes in `crash.log`, freezes in `freeze.log` |
 
 **Controls:** the PS4 buttons match the PS1 ones. Options = Start, touch pad click = Select. **L3 + R3** opens
 GreyStation's menu in a game (settings, save states, quit).
