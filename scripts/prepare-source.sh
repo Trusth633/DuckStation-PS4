@@ -29,7 +29,7 @@ fi
 if git -C "$SRC" apply --reverse --check "$PATCH" 2>/dev/null &&
    git -C "$SRC" apply --reverse --check "$CD_PATCH" 2>/dev/null &&
    git -C "$SRC" apply --reverse --check "$MEDIA_PATCH" 2>/dev/null &&
-   git -C "$SRC" apply --reverse --check "$BRAND_PATCH" 2>/dev/null &&
+   git -C "$SRC" apply --unidiff-zero --reverse --check "$BRAND_PATCH" 2>/dev/null &&
    git -C "$SRC" apply --reverse --check "$UI_PATCH" 2>/dev/null; then
     echo "  GreyStation: PS4, physical CD, media detection, branding, and launcher patches already applied"
 else
@@ -41,7 +41,7 @@ else
     echo "  GreyStation: PS4 physical CD patch applied"
     git -C "$SRC" apply --whitespace=nowarn "$MEDIA_PATCH"
     echo "  GreyStation: lightweight media detection patch applied"
-    git -C "$SRC" apply --whitespace=nowarn "$BRAND_PATCH"
+    git -C "$SRC" apply --unidiff-zero --whitespace=nowarn "$BRAND_PATCH"
     echo "  GreyStation: product branding patch applied"
     git -C "$SRC" apply --whitespace=nowarn "$UI_PATCH"
     echo "  GreyStation: disc-first launcher patch applied"
