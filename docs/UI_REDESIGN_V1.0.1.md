@@ -44,7 +44,8 @@ Advanced/global settings remain accessible separately rather than cluttering the
 
 - Build #37 remains the known-good reference and must not be modified.
 - All UI work happens on feature/ps4-ui-v1.0.1, branched from the exact Build #37 commit.
-- Preserve the existing CD patch and avoid unrelated core, storage, memory, or optical-drive changes.
+- Preserve `patches/duckstation-ps4-cd.patch` byte-for-byte; it is a separate patch and contains the proven PS4 CAM/SCSI optical-drive implementation.
+- Avoid unrelated core, storage, memory, or optical-drive changes.
 - Do not publish a release or replace the backup while the UI is experimental.
 - Each future version increments the patch component: v1.0.1, v1.0.2, v1.0.3, etc.
 - A build is not considered ready until source review, clean build, package inspection, and PS4 testing have passed.
