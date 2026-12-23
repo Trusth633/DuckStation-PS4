@@ -52,10 +52,6 @@ DuckStation is a PlayStation 1 emulator. This port brings its emulation features
 
 ## Download and install
 
-<blockquote>
-  **Get DuckStation for PS4:** [Open the Releases page](https://github.com/Trusth633/DuckStation-PS4/releases/latest) and download the latest `.pkg` file when a release is published.
-</blockquote>
-
 1. Download the `.pkg` file from **Releases**.
 2. Copy it to a USB drive.
 3. On your jailbroken PS4, install it using GoldHEN's **Package Installer**.
